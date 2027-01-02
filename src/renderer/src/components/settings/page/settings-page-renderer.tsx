@@ -17,7 +17,6 @@ import {
   renderOrchestrationSettingsSection
 } from './settings-capability-section-renderers'
 import {
-  renderArtifactsSettingsSection,
   renderSessionHistorySettingsSection,
   renderAutomationsSettingsSection,
   renderGeneralSettingsSection,
@@ -35,7 +34,6 @@ import {
 import {
   renderBrowserSettingsSection,
   renderFloatingWorkspaceSettingsSection,
-  renderMobileEmulatorSettingsSection,
   renderQuickCommandsSettingsSection,
   renderTerminalSettingsSection
 } from './settings-interface-primary-section-renderers'
@@ -187,7 +185,6 @@ export function renderSettingsPage(
                   {renderIntegrationsSettingsSection(context, t)}
                   {renderBotsSettingsSections(context)}
                   {renderAutomationsSettingsSection(context, t)}
-                  {renderArtifactsSettingsSection(context, t)}
                   {renderShareSkillsSettingsSection(context, t)}
                   {renderSharedLinksSettingsSection(context, t)}
                   {renderSessionHistorySettingsSection(context, t)}
@@ -196,7 +193,6 @@ export function renderSettingsPage(
                   {renderTerminalSettingsSection(context, t)}
                   {renderQuickCommandsSettingsSection(context, t)}
                   {renderBrowserSettingsSection(context, t)}
-                  {renderMobileEmulatorSettingsSection(context, t)}
                   {renderFloatingWorkspaceSettingsSection(context, t)}
                   {renderAppearanceSettingsSection(context, t)}
                   {renderChatSettingsSection(context)}

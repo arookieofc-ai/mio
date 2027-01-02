@@ -150,9 +150,6 @@ export function RealComposer() {
       isWorking={false}
       hasDraft={false}
       attachDisabled={false}
-      dictationDisabled={false}
-      isDictating={false}
-      isDictationHoldMode={false}
       imeEnterGesture={ime}
       onDraftChange={noop}
       onTextareaSelect={noop}
@@ -165,9 +162,6 @@ export function RealComposer() {
       onChooseMentionFile={noop}
       onRemoveImageAttachment={noop}
       onAttach={noop}
-      onDictationToggle={noop}
-      onDictationHoldStart={noop}
-      onDictationHoldEnd={noop}
       onSend={noop}
       sessionOptionsSurface={null}
       sessionOptionsSnapshot={[]}

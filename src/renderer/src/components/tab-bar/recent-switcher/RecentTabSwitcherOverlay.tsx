@@ -2,7 +2,6 @@ import { createPortal } from 'react-dom'
 import { FileText, GitCompare, GitGraph, Globe2, TerminalSquare } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { formatSimulatorTabLabel } from '@/lib/simulator/tabs/simulator-tab-label'
 import type { RecentTabSwitcherItem } from './recent-tab-switching'
 
 function TabIcon({ item }: { item: RecentTabSwitcherItem }): React.JSX.Element {
@@ -58,11 +57,7 @@ export function RecentTabSwitcherOverlay({
                 )}
               >
                 <TabIcon item={item} />
-                <span className="min-w-0 flex-1 truncate">
-                  {item.contentType === 'simulator'
-                    ? formatSimulatorTabLabel(item.label, t)
-                    : item.label}
-                </span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.isDirty ? (
                   <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />
                 ) : null}

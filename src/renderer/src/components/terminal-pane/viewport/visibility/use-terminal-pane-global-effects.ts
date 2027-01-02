@@ -4,7 +4,6 @@ import { syncPaneOutputCadences } from '../../pty-transport/renderer-active-pty'
 import { useTerminalPaneExpandEvent } from '../../layout/expand/use-terminal-pane-expand-event'
 import { useTerminalPaneFocusEvent } from '../../input/focus/use-terminal-pane-focus-event'
 import { useTerminalProgrammaticPasteEvent } from '../../input/paste/use-terminal-programmatic-paste-event'
-import { useTerminalDictationInsertEvent } from '../../input/paste/use-terminal-dictation-insert-event'
 import { useEffect, useRef } from 'react'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { PtyTransport } from '../../pty-transport/pty-transport-types'
@@ -44,7 +43,6 @@ type UseTerminalPaneGlobalEffectsArgs = {
 
 export function useTerminalPaneGlobalEffects({
   tabId,
-  worktreeId,
   isActive,
   isVisible,
   isChatViewMode = false,
@@ -215,6 +213,4 @@ export function useTerminalPaneGlobalEffects({
   useTerminalPaneFocusEvent({ tabId, managerRef, scheduleFollowOutputIfNeeded, toggleExpandPane })
 
   useTerminalProgrammaticPasteEvent({ tabId, managerRef, paneTransportsRef })
-
-  useTerminalDictationInsertEvent({ isActiveRef, managerRef, paneTransportsRef, tabId, worktreeId })
 }

@@ -31,25 +31,25 @@ describe('findMatchingTabCreateMenuOptions', () => {
   it('matches a Turkish query typed with an uppercase dotted I', () => {
     const options: TabCreateMenuOption[] = [
       {
-        id: 'new-simulator',
-        kind: 'new-simulator',
-        label: 'Yeni Mobil Emülatör',
-        keywords: ['mobil', 'iphone']
+        id: 'new-browser',
+        kind: 'new-browser',
+        label: 'Yeni İnternet Sekmesi',
+        keywords: ['internet', 'web']
       }
     ]
-    expect(matchingIds('MOBİL', options)).toEqual(['new-simulator'])
-    expect(matchingIds('İPHONE', options)).toEqual(['new-simulator'])
+    expect(matchingIds('İNTERNET', options)).toEqual(['new-browser'])
+    expect(matchingIds('SEKME', options)).toEqual(['new-browser'])
   })
 
   it('matches an accented query pasted in decomposed form', () => {
     const options: TabCreateMenuOption[] = [
       {
-        id: 'new-simulator',
-        kind: 'new-simulator',
-        label: 'Nouvel émulateur mobile',
-        keywords: ['émulateur']
+        id: 'new-terminal',
+        kind: 'new-terminal',
+        label: 'Nouvel éditeur',
+        keywords: ['éditeur']
       }
     ]
-    expect(matchingIds('e\u0301mulateur', options)).toEqual(['new-simulator'])
+    expect(matchingIds('e\u0301diteur', options)).toEqual(['new-terminal'])
   })
 })

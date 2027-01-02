@@ -15,7 +15,6 @@ const LIST_REPLACING_PAGES = [...APP_RAIL_DESTINATION_IDS, 'automations'] as con
 const OPEN_PAGE: Record<(typeof LIST_REPLACING_PAGES)[number], (s: AppState) => void> = {
   tasks: (s) => s.openTaskPage(),
   automations: (s) => s.openAutomationsPage(),
-  artifacts: (s) => s.openArtifactsPage(),
   skills: (s) => s.openSkillsPage(),
   plugins: (s) => s.openPluginsPage()
 }

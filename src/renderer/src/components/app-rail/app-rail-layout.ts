@@ -26,7 +26,7 @@ export function selectBotsRailPanel(
 }
 
 /** Pages that live on the rail below Workspaces, in this order. With the rail on, each fills the page and hides the list. */
-export const APP_RAIL_DESTINATION_IDS = ['tasks', 'artifacts', 'skills', 'plugins'] as const
+export const APP_RAIL_DESTINATION_IDS = ['tasks', 'skills', 'plugins'] as const
 export type AppRailDestinationId = (typeof APP_RAIL_DESTINATION_IDS)[number]
 
 type AppRailPageState = AppRailSettingsState & Pick<UISlice, 'activeView'>

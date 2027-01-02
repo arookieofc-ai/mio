@@ -1,5 +1,5 @@
 import type React from 'react'
-import { FileText, MessageSquare, Smartphone, SquareTerminal } from 'lucide-react'
+import { FileText, MessageSquare, SquareTerminal } from 'lucide-react'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { getPaletteHostBadge } from '@/components/cmd-j/palette-host-badge'
@@ -20,9 +20,6 @@ import {
 } from './worktree-jump-palette-row-content'
 
 function openTabIcon(entry: OpenTabPaletteItem, controller: WorktreeJumpPaletteController) {
-  if (entry.type === 'simulator-tab') {
-    return <Smartphone className="size-3.5" aria-hidden="true" />
-  }
   if (entry.type === 'browser-page') {
     return <BrowserFavicon faviconUrl={entry.result.faviconUrl} className="size-3.5" />
   }
