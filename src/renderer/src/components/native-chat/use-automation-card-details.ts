@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AUTOMATIONS_CHANGED_EVENT } from '@/components/automations/events/automations-changed-window-event'
+import { AUTOMATIONS_CHANGED_EVENT } from '@/lib/automations/automations-changed-window-event'
 import {
   isAutomationNotFoundError,
   listRecentAutomationRunsForTarget,
   showAutomationForTarget,
   type AutomationHostTarget
-} from '@/components/automations/hosts/automation-host-client'
+} from '@/lib/automations/automation-host-client'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../../shared/automations/history/automation-run'
 

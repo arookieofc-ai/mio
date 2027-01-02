@@ -11,7 +11,7 @@ import {
   getAutomationTargetFromHostId,
   listAutomationRunsForTarget,
   listAutomationsForTarget
-} from '@/components/automations/hosts/automation-host-client'
+} from '@/lib/automations/automation-host-client'
 
 type WorktreeCardAutomationDetailSectionProps = {
   provenance: AutomationWorkspaceProvenance

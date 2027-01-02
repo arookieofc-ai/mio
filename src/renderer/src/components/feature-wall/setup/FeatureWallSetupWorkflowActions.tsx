@@ -13,10 +13,6 @@ import type { RepoHookSettings } from '../../../../../shared/workspace-setup/mio
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { getRepositoryLocalCommandsSectionId } from '../../settings/repository/repository-settings-targets'
-import {
-  requestContextualTourWhenReady,
-  type RequestContextualTourWhenReadyArgs
-} from '../../contextual-tours/request-contextual-tour-when-ready'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -69,23 +65,13 @@ export function WorkspacesAction(props: { done: boolean }): React.JSX.Element | 
       size="sm"
       className="w-fit gap-2"
       onClick={() => {
-        cancelPendingSetupGuideTourRequest()
         if (!repo) {
           promptForSetupGuideProject(openModal)
           return
         }
-        const tourRequestId = createSetupGuideTourRequestId()
         openModal('new-workspace-composer', {
           initialRepoId: repo.id,
-          telemetrySource: 'unknown',
-          contextualTourSource: 'setup_guide_parallel_work',
-          setupGuideTourRequestId: tourRequestId
-        })
-        requestSetupGuideTourWhenReady({
-          id: 'workspace-creation',
-          source: 'setup_guide_parallel_work',
-          wasFeaturePreviouslyInteracted: false,
-          shouldContinue: () => isSetupGuideWorkspaceComposerRequestCurrent(tourRequestId)
+          telemetrySource: 'unknown'
         })
       }}
     >
@@ -248,29 +234,4 @@ export function useSetupTargetWorktree(): Worktree | null {
   )
 }
 
-let pendingSetupGuideTourCancel: (() => void) | null = null
-let setupGuideTourRequestSequence = 0
-
-function createSetupGuideTourRequestId(): string {
-  setupGuideTourRequestSequence += 1
-  return `setup-guide-tour-${setupGuideTourRequestSequence}`
-}
-
-export function cancelPendingSetupGuideTourRequest(): void {
-  pendingSetupGuideTourCancel?.()
-  pendingSetupGuideTourCancel = null
-}
-
-export function requestSetupGuideTourWhenReady(args: RequestContextualTourWhenReadyArgs): void {
-  cancelPendingSetupGuideTourRequest()
-  pendingSetupGuideTourCancel = requestContextualTourWhenReady(args)
-}
-
-export function isSetupGuideWorkspaceComposerRequestCurrent(requestId: string): boolean {
-  const state = useAppStore.getState()
-  const modalData = state.modalData as { setupGuideTourRequestId?: unknown }
-  return (
-    state.activeModal === 'new-workspace-composer' &&
-    modalData.setupGuideTourRequestId === requestId
-  )
-}
+export function cancelPendingSetupGuideTourRequest(): void {}

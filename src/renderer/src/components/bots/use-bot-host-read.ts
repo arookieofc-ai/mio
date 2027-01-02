@@ -10,7 +10,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import {
   AUTOMATIONS_CHANGED_EVENT,
   automationsChangedWindowDetail
-} from '@/components/automations/events/automations-changed-window-event'
+} from '@/lib/automations/automations-changed-window-event'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotChangeKind, BotChangeScope } from '../../../../shared/bots/bot-change-scope'
 import type { BotHostRead } from './bot-host-read-store'

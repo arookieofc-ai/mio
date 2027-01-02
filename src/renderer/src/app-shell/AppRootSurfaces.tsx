@@ -38,7 +38,6 @@ import { selectAppRootSurfaceTelemetryOptedIn } from './root-surfaces/app-root-s
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 import type { OnboardingGate } from './startup/use-onboarding-and-feature-tips'
 import {
-  ContextualTourOverlay,
   FloatingTerminalPanel,
   SetupGuideTelemetryObserver,
   SshPassphraseDialog
@@ -112,7 +111,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)
   const statusBarVisible = statusBarSettingVisible
   const updateStatus = useAppStore((s) => s.updateStatus)
-  const activeContextualTourId = useAppStore((s) => s.activeContextualTourId)
   const hasSshCredentialRequest = useAppStore((s) => s.sshCredentialQueue.length > 0)
   const remoteServerUpdateDialogOpen = useAppStore((s) => s.remoteServerUpdateDialogOpen)
 
@@ -206,11 +204,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
       {persistedUIReady && (
         <Suspense fallback={null}>
           <SetupGuideTelemetryObserver />
-        </Suspense>
-      )}
-      {activeContextualTourId !== null && (
-        <Suspense fallback={null}>
-          <ContextualTourOverlay />
         </Suspense>
       )}
       <MacosUpdateRequirementHost />

@@ -15,7 +15,6 @@ import { useWorkspaceBoardTaskStatusSync } from '../projection/use-workspace-boa
 import { useWorkspaceKanbanStatusActions } from './use-workspace-kanban-status-actions'
 import { useWorkspaceKanbanWorktreeActions } from './use-workspace-kanban-worktree-actions'
 import type { Worktree } from '../../../../../../shared/worktree/types'
-import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import WorkspaceKanbanDrawerView from './WorkspaceKanbanDrawerView'
 import { useWorkspaceKanbanBoardProjection } from '../projection/use-workspace-kanban-board-projection'
@@ -228,7 +227,6 @@ export default function WorkspaceKanbanDrawerContent({
     preserveOpenForMenu,
     onOpenChange
   })
-  useContextualTour('workspace-board', open && !dragPreview, 'workspace_board_visible')
 
   return (
     <WorkspaceKanbanDrawerView

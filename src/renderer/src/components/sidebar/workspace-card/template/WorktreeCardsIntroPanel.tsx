@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePortalContainer } from '@/components/ui/portal-container-context'
-import { ContextualTourArrow } from '@/components/contextual-tours/ContextualTourArrow'
+import { FloatingCalloutArrow } from './FloatingCalloutArrow'
 import {
-  watchContextualTourFloatingPosition,
-  type ContextualTourFloatingPosition
-} from '@/components/contextual-tours/contextual-tour-floating-position'
+  watchFloatingCalloutPosition,
+  type FloatingCalloutPosition
+} from './floating-callout-position'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 
 // Below this much room right of the sidebar the tiles get unreadable, so the note drops under the first row.
@@ -82,7 +82,7 @@ export function WorktreeCardsIntroPanel({
   const layout = useAnchorLayout(anchor)
   const panelRef = useRef<HTMLElement | null>(null)
   const arrowRef = useRef<SVGSVGElement | null>(null)
-  const [position, setPosition] = useState<ContextualTourFloatingPosition | null>(null)
+  const [position, setPosition] = useState<FloatingCalloutPosition | null>(null)
   const side = layout?.side
 
   useLayoutEffect(() => {
@@ -92,7 +92,7 @@ export function WorktreeCardsIntroPanel({
       return
     }
     // Why no reset to hidden on side changes: hiding the note would blur a focused tile.
-    return watchContextualTourFloatingPosition({
+    return watchFloatingCalloutPosition({
       arrowElement: arrow,
       floatingElement: panel,
       panelHost: null,
@@ -163,7 +163,7 @@ export function WorktreeCardsIntroPanel({
         onEscape()
       }}
     >
-      <ContextualTourArrow
+      <FloatingCalloutArrow
         arrowRef={arrowRef}
         placement={position?.panelPlacement ?? side ?? 'right'}
         style={position?.arrowPosition ?? { visibility: 'hidden' }}

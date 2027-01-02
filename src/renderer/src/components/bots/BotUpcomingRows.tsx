@@ -26,7 +26,7 @@ import {
   deleteAutomationForTarget,
   runAutomationNowForTarget,
   updateAutomationForTarget
-} from '../automations/hosts/automation-host-client'
+} from '@/lib/automations/automation-host-client'
 import type { BotAutomationCardRow } from './bot-automation-card'
 import {
   automationEnabled,
