@@ -79,8 +79,6 @@ function createTreeSftp(tree: {
   dirs: Record<string, FileEntryWithStats[]>
   files: Record<string, string>
 }): SFTPWrapper {
-  const handles = new Map<string, { entries: FileEntryWithStats[]; read: boolean }>()
-  let handleSeq = 0
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: implements all SFTP methods invoked by downloadFolderViaSftp and readSshFileChunk.
   const sftp = {
     stat: vi.fn((remotePath: string, cb: (err: Error | undefined, stats?: Stats) => void) => {
@@ -94,25 +92,18 @@ function createTreeSftp(tree: {
       }
       cb(new Error(`ENOENT: ${remotePath}`))
     }),
-    opendir: vi.fn((remotePath: string, cb: (err: Error | undefined, handle?: Buffer) => void) => {
-      const entries = tree.dirs[remotePath]
-      if (!entries) {
-        cb(new Error(`ENOENT: ${remotePath}`))
-        return
-      }
-      const key = `dir-${++handleSeq}`
-      handles.set(key, { entries, read: false })
-      cb(undefined, Buffer.from(key))
-    }),
     readdir: vi.fn(
-      (handle: Buffer, cb: (err: Error | undefined, entries?: FileEntryWithStats[]) => void) => {
-        const state = handles.get(handle.toString())
-        if (!state || state.read) {
-          cb(undefined, undefined)
+      (
+        location: string | Buffer,
+        cb: (err: Error | undefined, entries?: FileEntryWithStats[]) => void
+      ) => {
+        const key = typeof location === 'string' ? location : location.toString()
+        const entries = tree.dirs[key]
+        if (!entries) {
+          cb(new Error(`ENOENT: ${key}`))
           return
         }
-        state.read = true
-        cb(undefined, state.entries)
+        cb(undefined, entries)
       }
     ),
     open: vi.fn(
@@ -158,8 +149,7 @@ function createTreeSftp(tree: {
           (error) => cb(error instanceof Error ? error : new Error(String(error)))
         )
     }),
-    close: vi.fn((handle: Buffer, cb: (err?: Error | null) => void) => {
-      handles.delete(handle.toString())
+    close: vi.fn((_handle: Buffer, cb: (err?: Error | null) => void) => {
       cb(undefined)
     }),
     end: vi.fn()

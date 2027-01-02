@@ -117,57 +117,16 @@ function statViaSftp(sftp: SFTPWrapper, path: string, signal?: AbortSignal): Pro
   return waitForSftpCallback((callback) => sftp.stat(path, callback), signal)
 }
 
-function readDirectoryEntriesViaSftp(
+async function readDirectoryEntriesViaSftp(
   sftp: SFTPWrapper,
   path: string,
   signal?: AbortSignal
 ): Promise<FileEntryWithStats[]> {
-  return new Promise((resolve, reject) => {
-    signal?.throwIfAborted()
-    sftp.opendir(path, (openError, handle) => {
-      if (openError || !handle) {
-        reject(openError ?? new Error('Remote directory could not be opened'))
-        return
-      }
-      const entries: FileEntryWithStats[] = []
-      const readNext = (): void => {
-        if (signal?.aborted) {
-          void closeSftpDirectory(sftp, handle)
-          reject(signal.reason instanceof Error ? signal.reason : new Error('Download canceled'))
-          return
-        }
-        sftp.readdir(handle, (error, chunk) => {
-          if (error) {
-            if (isSftpEndOfDirectory(error)) {
-              void closeSftpDirectory(sftp, handle).then(() => resolve(entries), reject)
-            } else {
-              void closeSftpDirectory(sftp, handle).finally(() => reject(error))
-            }
-            return
-          }
-          if (!chunk) {
-            void closeSftpDirectory(sftp, handle).then(() => resolve(entries), reject)
-            return
-          }
-          entries.push(
-            ...chunk.filter((entry) => entry.filename !== '.' && entry.filename !== '..')
-          )
-          readNext()
-        })
-      }
-      readNext()
-    })
-  })
-}
-
-function isSftpEndOfDirectory(error: Error): boolean {
-  return 'code' in error && error.code === 1
-}
-
-function closeSftpDirectory(sftp: SFTPWrapper, handle: Buffer): Promise<void> {
-  return new Promise((resolve, reject) => {
-    sftp.close(handle, (error) => (error ? reject(error) : resolve()))
-  })
+  const entries = await waitForSftpCallback<FileEntryWithStats[]>(
+    (callback) => sftp.readdir(path, callback),
+    signal
+  )
+  return entries.filter((entry) => entry.filename !== '.' && entry.filename !== '..')
 }
 
 function waitForSftpCallback<T>(
