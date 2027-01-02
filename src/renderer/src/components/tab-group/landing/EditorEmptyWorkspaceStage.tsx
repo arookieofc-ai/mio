@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
+import { TextTooltip } from '@/components/ui/tooltip'
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon'
 import { splitTrailingSegment } from '@/components/file-actions/file-path-cursor-tooltip'
 import { useQuickOpenHistory } from '@/lib/files/search/quick-open-file-history'
@@ -136,30 +137,37 @@ export function EditorEmptyWorkspaceStage({
               {recentFiles.map((filePath) => {
                 const { directory, filename } = splitTrailingSegment(filePath)
                 return (
-                  <button
-                    key={filePath}
-                    type="button"
-                    onClick={() => {
-                      void openQuickOpenFile(
-                        filePath,
-                        worktreeId,
-                        worktreePath,
-                        { pathQuery: filePath },
-                        filePath
-                      ).catch((error: unknown) =>
-                        toast.error(error instanceof Error ? error.message : String(error))
-                      )
-                    }}
-                    className="flex h-7 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <FileTypeIcon filePath={filePath} className="size-4 shrink-0" />
-                    <span className="shrink-0 truncate">{filename}</span>
-                    {directory ? (
-                      <span className="ml-auto min-w-0 truncate font-mono text-xs text-muted-foreground">
-                        {directory}
+                  <TextTooltip key={filePath} text={filePath}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void openQuickOpenFile(
+                          filePath,
+                          worktreeId,
+                          worktreePath,
+                          { pathQuery: filePath },
+                          filePath
+                        ).catch((error: unknown) =>
+                          toast.error(error instanceof Error ? error.message : String(error))
+                        )
+                      }}
+                      className="flex h-7 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <FileTypeIcon filePath={filePath} className="size-4 shrink-0" />
+                      <span
+                        className={
+                          directory ? 'min-w-0 max-w-[65%] truncate' : 'min-w-0 flex-1 truncate'
+                        }
+                      >
+                        {filename}
                       </span>
-                    ) : null}
-                  </button>
+                      {directory ? (
+                        <span className="ml-auto min-w-0 truncate font-mono text-xs text-muted-foreground">
+                          {directory}
+                        </span>
+                      ) : null}
+                    </button>
+                  </TextTooltip>
                 )
               })}
             </div>

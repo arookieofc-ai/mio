@@ -226,7 +226,7 @@ export function SettingsSidebar({
     }
   }
   const installStatusClassName =
-    'ml-auto shrink-0 rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:text-amber-300'
+    'ml-auto shrink-0 rounded-full border border-status-warning-border bg-status-warning-background px-1.5 py-0.5 text-3xs font-medium leading-none text-status-warning-foreground'
 
   return (
     <aside
@@ -236,10 +236,11 @@ export function SettingsSidebar({
       {/* Same 48px height as SettingsHeader so both bottom borders meet in one line. */}
       <div className="box-border flex h-12 shrink-0 items-center border-b border-worktree-sidebar-divider px-3">
         <Button
-          variant="ghost"
+          type="button"
+          variant="ghost-muted"
           size="sm"
           onClick={onBack}
-          className="w-full justify-start gap-2 text-[13px] text-muted-foreground"
+          className="w-full justify-start"
         >
           <ArrowLeft className="size-4" />
           {t('auto.components.settings.SettingsSidebar.60f8a673a7', 'Back to app')}
@@ -270,6 +271,10 @@ export function SettingsSidebar({
           // The deferred ranking can trail typing by a frame; don't announce a false empty state.
           pending={deferredSearchQuery !== searchQuery}
           onSelect={pickResult}
+          onClearSearch={() => {
+            changeSearchQuery('')
+            searchInputRef?.current?.focus()
+          }}
         />
       ) : null}
 
@@ -289,7 +294,7 @@ export function SettingsSidebar({
           <div className="space-y-5">
             {generalGroups.map((group) => (
               <div key={group.id} className="space-y-2">
-                <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                <p className="px-3 text-2xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                   {group.title}
                 </p>
                 <div className="space-y-1">
@@ -302,6 +307,7 @@ export function SettingsSidebar({
                       return (
                         <button
                           key={section.id}
+                          type="button"
                           aria-current={isActive ? 'page' : undefined}
                           data-current={isActive ? 'true' : undefined}
                           onClick={() => onSelectSection(section.id)}
@@ -336,7 +342,7 @@ export function SettingsSidebar({
             ))}
 
             <div className="space-y-2">
-              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="px-3 text-2xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                 {t('auto.components.settings.SettingsSidebar.5c9669ff9c', 'Projects')}
               </p>
 
@@ -348,6 +354,7 @@ export function SettingsSidebar({
                     return (
                       <button
                         key={section.id}
+                        type="button"
                         aria-current={isActive ? 'page' : undefined}
                         data-current={isActive ? 'true' : undefined}
                         onClick={() => onSelectSection(section.id)}
@@ -362,7 +369,7 @@ export function SettingsSidebar({
                         <span className="truncate">{section.title}</span>
                         <RepoForkIndicator upstream={section.upstream} />
                         {section.isRemote && (
-                          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-3xs text-muted-foreground">
                             <Server className="size-3" />
                             {t('auto.components.settings.SettingsSidebar.e0900f83e7', 'SSH')}
                           </span>

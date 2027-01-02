@@ -21,6 +21,7 @@ import { useAppStore } from '../../store/index'
 import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
 import { selectAppRailVisible } from '../../components/app-rail/app-rail-layout'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
+import { tauriDragRegionProps } from './titlebar-window-drag'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 import {
   registerTitlebarSidebarToggle,
@@ -127,18 +128,21 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
   }, [])
   useTitlebarControlFocusHandoff(controlsRef)
 
+  const dragRegionProps = tauriDragRegionProps(layout.canDragWindow)
+
   return (
-    <div className="flex h-full w-max shrink-0 items-center">
-      <div className="flex h-full items-center">
+    <div className="flex h-full w-max shrink-0 items-center" {...dragRegionProps}>
+      <div className="flex h-full items-center" {...dragRegionProps}>
         {hasMacTrafficLights && !isFullScreen ? (
-          <div className="titlebar-traffic-light-pad" />
+          <div className="titlebar-traffic-light-pad" {...dragRegionProps} />
         ) : hasCustomTitleBar ? (
           /* Replace native Windows/Linux chrome with logo and application-menu access. */
           <>
-            <img src={logo} alt="" aria-hidden className="titlebar-logo" />
+            <img src={logo} alt="" aria-hidden className="titlebar-logo" {...dragRegionProps} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
+                  type="button"
                   className="titlebar-icon-button"
                   ref={menuButtonRef}
                   aria-label={t('auto.App.8b0b8eb54f', 'Application menu')}
@@ -154,7 +158,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             </Tooltip>
           </>
         ) : (
-          <div className="pl-2" />
+          <div className="pl-2" {...dragRegionProps} />
         )}
         {showSidebar && !hasCustomTitleBar && showTitlebarAppName && (
           <ContextMenu onOpenChange={setAppNameMenuOpen}>
@@ -180,6 +184,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                type="button"
                 ref={sidebarToggleRef}
                 className="sidebar-toggle"
                 onClick={() => {
@@ -209,10 +214,11 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       {/* Why: Back/Forward span worktree + page history, so show the cluster wherever the shortcut is live (hidden in Settings/non-stack views). */}
       {shouldShowWorktreeHistoryControls(activeView) && (
         // Collapsed headers shrink-wrap, so ml-auto alone cannot leave a history-button gutter.
-        <div className="titlebar-history ml-auto mr-3 flex items-center pl-2">
+        <div className="titlebar-history ml-auto mr-3 flex items-center pl-2" {...dragRegionProps}>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                type="button"
                 className="sidebar-toggle sidebar-toggle-compact"
                 onClick={() => useAppStore.getState().goBackWorktree()}
                 disabled={!canGoBackWorktree}
@@ -231,6 +237,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                type="button"
                 className="sidebar-toggle sidebar-toggle-compact"
                 onClick={() => useAppStore.getState().goForwardWorktree()}
                 disabled={!canGoForwardWorktree}

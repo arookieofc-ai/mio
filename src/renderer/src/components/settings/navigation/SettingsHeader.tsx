@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { BreadcrumbButton } from '../../ui/breadcrumb-button'
 import { Button } from '../../ui/button'
+import { TextTooltip } from '../../ui/tooltip'
 
 type SettingsHeaderProps = {
   title: string
@@ -60,14 +61,17 @@ export function SettingsHeader({
         )}
       </nav>
       <div className="ml-auto min-w-0">{hostPicker}</div>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={onClose}
-        aria-label={t('settings.breadcrumb.close', 'Close settings')}
-      >
-        <X className="size-4" />
-      </Button>
+      <TextTooltip text={t('settings.breadcrumb.close', 'Close settings')} side="bottom">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onClose}
+          aria-label={t('settings.breadcrumb.close', 'Close settings')}
+        >
+          <X className="size-4" />
+        </Button>
+      </TextTooltip>
     </header>
   )
 }

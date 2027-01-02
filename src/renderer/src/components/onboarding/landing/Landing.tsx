@@ -16,12 +16,8 @@ import { hasGitHubBackedProject, type PreflightIssue } from './landing-preflight
 import { useLandingPreflightRuntime } from './landing-preflight-runtime'
 import { useLandingMioStarState, type LandingStarState } from './landing-github-star-state'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-import {
-  LANDING_ACTION_BUTTON_CLASS,
-  LandingBrand,
-  LandingShortcutList,
-  type LandingShortcutItem
-} from './landing-layout'
+import { Button } from '@/components/ui/button'
+import { LandingBrand, LandingShortcutList, type LandingShortcutItem } from './landing-layout'
 
 // Do not deep-link to /stargazers: GitHub 404s that page for users without repo write access.
 const MIO_GITHUB_URL = 'https://github.com/arookieofc/mio'
@@ -51,8 +47,17 @@ function GitHubStarButton({
         setMenuOpen(false)
       }
     }
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
     document.addEventListener('mousedown', onDocClick)
-    return () => document.removeEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [menuOpen])
 
   const handleClick = async (): Promise<void> => {
@@ -86,13 +91,16 @@ function GitHubStarButton({
   return (
     <div ref={wrapperRef} className="relative inline-block">
       <button
+        type="button"
+        aria-expanded={state === 'starred' ? menuOpen : undefined}
+        aria-haspopup={state === 'starred' ? 'menu' : undefined}
         className={cn(
-          'inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-all duration-300',
+          'inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring',
           state === 'loading' && 'pointer-events-none opacity-0',
           state !== 'starred' &&
-            'cursor-pointer border-amber-500/60 text-amber-700 hover:border-amber-500/80 hover:bg-amber-400/10 dark:border-amber-400/30 dark:text-amber-300/90 dark:hover:border-amber-400/50 dark:hover:bg-amber-400/[0.08]',
+            'cursor-pointer border-status-warning-border text-status-warning-foreground hover:border-status-warning hover:bg-status-warning-background',
           state === 'starred' &&
-            'cursor-pointer border-amber-500/50 bg-amber-400/10 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/[0.06] dark:text-amber-400/60'
+            'cursor-pointer border-status-warning-border bg-status-warning-background text-status-warning-foreground/80'
         )}
         onClick={handleClick}
         onContextMenu={(event) => {
@@ -104,14 +112,14 @@ function GitHubStarButton({
         disabled={state === 'loading'}
       >
         {state === 'web-fallback' ? (
-          <ExternalLink className="size-3.5 text-amber-600 transition-all duration-300 dark:text-amber-400/80" />
+          <ExternalLink className="size-3.5 text-status-warning transition-colors duration-200" />
         ) : (
           <Star
             className={cn(
-              'size-3.5 transition-all duration-300',
+              'size-3.5 transition-colors duration-200',
               state === 'starred'
-                ? 'fill-amber-500/70 text-amber-500/70 dark:fill-amber-400/60 dark:text-amber-400/60'
-                : 'text-amber-600 dark:text-amber-400/80'
+                ? 'fill-status-warning/70 text-status-warning/70'
+                : 'text-status-warning'
             )}
           />
         )}
@@ -122,9 +130,14 @@ function GitHubStarButton({
             : t('auto.components.Landing.0d0ace8861', 'Star on GitHub')}
       </button>
       {state === 'starred' && menuOpen && (
-        <div className="absolute right-0 bottom-[calc(100%+4px)] z-10 min-w-[100px] rounded-md border border-border bg-popover py-1 shadow-floating">
+        <div
+          role="menu"
+          className="absolute right-0 bottom-[calc(100%+4px)] z-10 min-w-[100px] rounded-md border border-border bg-popover py-1 shadow-floating"
+        >
           <button
-            className="w-full px-3 py-1.5 text-left text-[13px] text-foreground hover:bg-muted"
+            type="button"
+            role="menuitem"
+            className="w-full px-3 py-1.5 text-left text-[13px] text-foreground outline-none hover:bg-muted focus-visible:bg-muted"
             onClick={() => {
               setMenuOpen(false)
               setState('hidden')
@@ -186,12 +199,13 @@ function PreflightBanner({
           key={issue.id}
           className="flex items-start gap-3 rounded-md px-1 py-1.5 first:pt-0 last:pb-0"
         >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500/70" />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-warning" />
           <div className="min-w-0 flex-1 space-y-0.5">
             <p className="text-[13px] font-medium leading-snug text-foreground">{issue.title}</p>
             <p className="text-xs leading-snug text-muted-foreground">{issue.description}</p>
             <button
-              className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline cursor-pointer"
+              type="button"
+              className="mt-1 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               onClick={(event) => openAppHttpLink(issue.fixUrl, { event })}
             >
               {issue.fixLabel}
@@ -200,7 +214,8 @@ function PreflightBanner({
           </div>
           {issue.dismissible && (
             <button
-              className="-mr-1 -mt-0.5 shrink-0 rounded p-1 text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+              type="button"
+              className="-mr-1 -mt-0.5 shrink-0 rounded p-1 text-muted-foreground/70 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               onClick={() => dismiss(issue)}
               aria-label={t('auto.components.Landing.preflightDismiss', 'Dismiss')}
             >
@@ -268,18 +283,23 @@ export default function Landing(): React.JSX.Element {
           </p>
 
           <div className="flex items-center justify-center gap-2.5 flex-wrap">
-            <button className={LANDING_ACTION_BUTTON_CLASS} onClick={() => openModal('add-repo')}>
-              <FolderPlus className="size-3.5" />
+            <Button
+              type="button"
+              variant={hasProjects ? 'outline' : 'default'}
+              onClick={() => openModal('add-repo')}
+            >
+              <FolderPlus />
               {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
-            </button>
+            </Button>
 
-            <button
-              className={LANDING_ACTION_BUTTON_CLASS}
+            <Button
+              type="button"
+              variant={hasProjects ? 'default' : 'outline'}
               onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
             >
-              <GitBranchPlus className="size-3.5" />
+              <GitBranchPlus />
               {createActionLabel}
-            </button>
+            </Button>
           </div>
 
           <LandingShortcutList shortcuts={shortcuts} />

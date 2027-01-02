@@ -32,6 +32,10 @@ import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
 
+function projectInitialGlyph(name: string): string {
+  return Array.from(name.trim())[0]?.toUpperCase() ?? '?'
+}
+
 function WorktreeActivityDot({ worktreeId }: { worktreeId: string }): React.JSX.Element | null {
   const t = useTranslate()
   const working = useAppStore(
@@ -43,7 +47,6 @@ function WorktreeActivityDot({ worktreeId }: { worktreeId: string }): React.JSX.
   return (
     <span
       className="size-1.5 shrink-0 rounded-full bg-agent-working"
-      title={t('workspace.activity.working', 'Working')}
       aria-label={t('workspace.activity.working', 'Working')}
     />
   )
@@ -158,7 +161,7 @@ function ProjectSwitcherBody({
                   onSelect={() => selectWorktree(targetWorktree)}
                 >
                   <span className="workbench-project-mark shrink-0" aria-hidden>
-                    {Array.from(name)[0]?.toUpperCase()}
+                    {projectInitialGlyph(name)}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{name}</span>
                   {hostLabel ? (
@@ -270,7 +273,7 @@ export function WorkbenchProjectSwitcher({
             aria-label={switchLabel}
           >
             <span className="workbench-project-mark" aria-hidden>
-              {Array.from(name)[0]?.toUpperCase()}
+              {projectInitialGlyph(name)}
             </span>
             <span className="truncate">{name}</span>
             {remoteHostLabel ? (

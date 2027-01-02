@@ -206,24 +206,32 @@ function TooltipContent({
 
 function TextTooltip({
   children,
-  text
+  text,
+  side = 'top'
 }: {
   children: React.ReactElement
   text: string | null | undefined
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side']
 }): React.JSX.Element {
   const hasProvider = React.useContext(TooltipProviderPresence)
   const tooltip = (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      {text ? <TextTooltipContent>{text}</TextTooltipContent> : null}
+      {text ? <TextTooltipContent side={side}>{text}</TextTooltipContent> : null}
     </Tooltip>
   )
   return hasProvider ? tooltip : <TooltipProvider>{tooltip}</TooltipProvider>
 }
 
-function TextTooltipContent({ children }: { children: React.ReactNode }): React.JSX.Element {
+function TextTooltipContent({
+  children,
+  side = 'top'
+}: {
+  children: React.ReactNode
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side']
+}): React.JSX.Element {
   return (
-    <TooltipContent side="top" sideOffset={4} className="max-w-80 break-words whitespace-pre-line">
+    <TooltipContent side={side} sideOffset={4} className="max-w-80 break-words whitespace-pre-line">
       {children}
     </TooltipContent>
   )
