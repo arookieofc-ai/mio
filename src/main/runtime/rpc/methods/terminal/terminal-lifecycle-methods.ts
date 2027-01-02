@@ -4,6 +4,7 @@ import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-
 import { TERMINAL_WORKSPACE_STOP_METHODS } from './terminal-workspace-stop-methods'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { defineMethod } from '../../core'
+import { TERMINAL_REVEAL_METHODS } from './terminal-reveal-methods'
 import {
   navigationTargetsHost,
   resolveRuntimeNavigationTarget
@@ -15,7 +16,6 @@ import {
   TerminalCreateParams,
   TerminalFocus,
   TerminalHandle,
-  TerminalReveal,
   TerminalWait
 } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import { TerminalSplit } from '../../../../../shared/rpc-contract/terminal/terminal-split-params'
@@ -226,29 +226,7 @@ export const TERMINAL_LIFECYCLE_METHODS = [
       })
     })
   }),
-  defineMethod({
-    // Keep reveal separate from host-side focus: only the desktop showing a remote pane can reveal it (#24688).
-    name: 'terminal.reveal',
-    permission: 'workspace',
-    params: TerminalReveal,
-    handler: async (params, { runtime, clientKind }) => {
-      // Local callers may move this window; paired callers need explicit host-navigation intent through focus.
-      if (clientKind !== undefined) {
-        throw Object.assign(
-          new Error('terminal.reveal is available only to callers on this machine.'),
-          { code: 'forbidden' }
-        )
-      }
-      return {
-        reveal: await runtime.revealTerminalPane({
-          worktreeId: params.worktreeId,
-          tabId: params.tabId,
-          leafId: params.leafId ?? null,
-          executionHostId: params.executionHostId ?? null
-        })
-      }
-    }
-  }),
+  ...TERMINAL_REVEAL_METHODS,
   defineMethod({
     name: 'terminal.close',
     permission: 'workspace',

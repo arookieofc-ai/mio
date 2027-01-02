@@ -52,6 +52,11 @@ function withoutLifecycle(data: unknown): unknown {
   return rest
 }
 
+/** agent-browser reports success with this warning when the page kept the element's state; warnings are joined by newlines. */
+export function isAgentBrowserNoEffectWarning(warning: string): boolean {
+  return /^effect_not_observed:/m.test(warning)
+}
+
 /** Every snapshot form (plain, --full, --delta) answers with `snapshot`; annotated screenshots with `annotations`. */
 export function agentBrowserResultMintsRefs(data: unknown): boolean {
   if (Array.isArray(data)) {

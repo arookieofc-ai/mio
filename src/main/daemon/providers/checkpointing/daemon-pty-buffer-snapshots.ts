@@ -17,10 +17,23 @@ import type {
   PtyProviderBufferSnapshot,
   PtyProviderBufferSnapshotOptions
 } from '../../../providers/pty/provider-contract'
+import { parseSavedKittyImages, type SavedKittyImage } from '../../emulation/kitty-image-screens'
 
 const DURABLE_HISTORY_OVERLAY_DEADLINE_MS = 5_000
 
 export abstract class DaemonPtyBufferSnapshots extends DaemonPtySessionControl {
+  async getImages(sessionId: string, paintedSeq?: number): Promise<SavedKittyImage[]> {
+    try {
+      const { images } = await this.client.request<{ images?: unknown }>('getImages', {
+        sessionId,
+        paintedSeq
+      })
+      return parseSavedKittyImages(images)
+    } catch {
+      return []
+    }
+  }
+
   supportsVisibleProjectionSnapshot(): boolean {
     return this.client.supportsVisibleProjectionSnapshot()
   }

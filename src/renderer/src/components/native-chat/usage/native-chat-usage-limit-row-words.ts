@@ -3,13 +3,13 @@ import type { AgentSessionUsageLimitWindow } from '../../../../../shared/agent-s
 import type { NativeChatUsageLimitAutoContinueState } from './native-chat-usage-limit-auto-continue-setting'
 
 /** historical: an older turn's limit. unknown: no time to wait for. waiting: before Continue
- *  applies. ready: Continue applies now (the agent has usage again). */
+ *  applies. ready: Continue applies now. */
 export type UsageLimitPhase = 'historical' | 'unknown' | 'waiting' | 'ready'
 
 export type UsageLimitRowWordsInput = {
   phase: UsageLimitPhase
   /** The provider's own reset has passed. Continue can apply sooner (an account switch), when
-   *  the account may still be spent, so only this claims the agent has usage again. */
+   *  the account may still be spent, so only this claims the limit has reset. */
   usageAgain: boolean
   window: AgentSessionUsageLimitWindow | undefined
   /** The agent's display name, or the translated generic agent. */
@@ -181,6 +181,43 @@ function subline(input: UsageLimitRowWordsInput, t: Translate): string | null {
   return null
 }
 
+/** Names no model: the host may not say which, and the chat may be on another by now. */
+function limitResetTitle(input: UsageLimitRowWordsInput, t: Translate): string {
+  const { agent } = input
+  switch (input.window) {
+    case 'session':
+      return t(
+        'components.native-chat.usageLimitActions.titleSessionReset',
+        "{{agent}}'s session limit has reset",
+        { agent }
+      )
+    case 'weekly':
+      return t(
+        'components.native-chat.usageLimitActions.titleWeeklyReset',
+        "{{agent}}'s weekly limit has reset",
+        { agent }
+      )
+    case 'weeklyModel':
+      return t(
+        'components.native-chat.usageLimitActions.titleWeeklyModelReset',
+        "{{agent}}'s weekly model limit has reset",
+        { agent }
+      )
+    case 'credits':
+      return t(
+        'components.native-chat.usageLimitActions.titleCreditsReset',
+        "{{agent}}'s extra usage limit has reset",
+        { agent }
+      )
+    case undefined:
+      return t(
+        'components.native-chat.usageLimitActions.titleLimitReset',
+        "{{agent}}'s limit has reset",
+        { agent }
+      )
+  }
+}
+
 /** What a usage-limit row says: its title, the line under it, and what a screen reader hears. */
 export function usageLimitRowWords(
   input: UsageLimitRowWordsInput,
@@ -192,13 +229,7 @@ export function usageLimitRowWords(
       input.phase !== 'ready'
         ? limitTitle(input.window, input.agent, t)
         : input.usageAgain
-          ? t(
-              'components.native-chat.usageLimitActions.titleHasUsage',
-              '{{agent}} has usage again',
-              {
-                agent: input.agent
-              }
-            )
+          ? limitResetTitle(input, t)
           : t(
               'components.native-chat.usageLimitActions.titleCanContinueNow',
               '{{agent}} can continue now',

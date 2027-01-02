@@ -19,8 +19,8 @@ export type WorkspaceViewChoice<Id extends string> = {
 export const WORKSPACE_GROUP_BY_CHOICES = [
   { id: 'none', label: 'None' },
   { id: 'workspace-status', label: 'Status' },
-  { id: 'pr-status', label: 'PR' },
-  { id: 'repo', label: 'Project' }
+  { id: 'repo', label: 'Project' },
+  { id: 'pr-status', label: 'PR' }
 ] as const satisfies readonly WorkspaceViewChoice<PersistedUIState['groupBy']>[]
 
 export const WORKSPACE_SORT_BY_CHOICES = [

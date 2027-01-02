@@ -1,4 +1,5 @@
 import type { PtyApi } from '../../../../shared/desktop-api/api/terminal/pty-api'
+import type { TerminalBufferKind } from '../../../../shared/terminal/predictive-echo/contracts'
 import type { PtySessionListScope } from '../../../../shared/terminal/pty/lifecycle/pty-listed-session'
 import type { RuntimeTerminalListResult } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import { hostScopeCensusIsComplete } from '../../../../shared/execution-host/runtime-listing-host-scope'
@@ -14,9 +15,14 @@ import {
 import { unwrapRuntimeRpcResult } from '../../runtime/rpc/calls/runtime-rpc-result'
 import { callEnvironmentEnvelope } from '../runtime/client/web-runtime-calls'
 import { requireActiveEnvironment } from '../runtime/client/web-runtime-session'
+import { isTauriLocalRuntimeEnvironmentId } from '../tauri-local-runtime'
 import { callTauriPtyHost } from './web-tauri-pty-host'
 
 type MainBufferSnapshot = Awaited<ReturnType<PtyApi['getMainBufferSnapshot']>>
+
+const MAX_PLACEHOLDER_IMAGE_IDS = 1024
+const MAX_PLACEHOLDER_IMAGE_ID = 0xffffff
+const PLACEHOLDER_IMAGES_TIMEOUT_MS = 2_500
 
 function listedPtyIsLive(result: RuntimeTerminalListResult, handle: string): boolean | null {
   const terminal = result.terminals.find((candidate) => candidate.handle === handle)
@@ -163,6 +169,65 @@ async function readRuntimeBufferSnapshot(
   }
 }
 
+function sanitizePlaceholderImageIds(imageIds: readonly number[]): number[] {
+  const unique = new Set<number>()
+  for (const id of imageIds) {
+    if (Number.isInteger(id) && id >= 0 && id <= MAX_PLACEHOLDER_IMAGE_ID) {
+      unique.add(id)
+    }
+  }
+  const list = [...unique]
+  return list.length > MAX_PLACEHOLDER_IMAGE_IDS ? list.slice(-MAX_PLACEHOLDER_IMAGE_IDS) : list
+}
+
+async function readRuntimePlaceholderImages(
+  id: string,
+  imageIds: number[],
+  screen: TerminalBufferKind,
+  paintedSeq?: number,
+  expectedIncarnationId?: string
+): Promise<string[]> {
+  const owner = parseRemoteRuntimePtyId(id)
+  if (!owner?.environmentId || !isTauriLocalRuntimeEnvironmentId(owner.environmentId)) {
+    return []
+  }
+  const trimmedIncarnationId = expectedIncarnationId?.trim()
+  const params = {
+    terminal: owner.handle,
+    imageIds: sanitizePlaceholderImageIds(imageIds),
+    screen,
+    ...(typeof paintedSeq === 'number' && Number.isSafeInteger(paintedSeq) && paintedSeq >= 0
+      ? { paintedSeq }
+      : {}),
+    ...(trimmedIncarnationId ? { expectedIncarnationId: trimmedIncarnationId } : {})
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const request = callTauriPtyHost<{ commands?: unknown }>(
+      id,
+      'terminal.placeholderImages',
+      params,
+      PLACEHOLDER_IMAGES_TIMEOUT_MS
+    )
+    const result = await Promise.race([
+      request,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), PLACEHOLDER_IMAGES_TIMEOUT_MS)
+      })
+    ])
+    if (!result || !Array.isArray(result.commands)) {
+      return []
+    }
+    return result.commands.filter((command): command is string => typeof command === 'string')
+  } catch {
+    return []
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+    }
+  }
+}
+
 export function createRuntimePtyQueryApi() {
   return {
     hasChildProcesses: async (id: string) => (await inspectRuntimeProcess(id)).hasChildProcesses,
@@ -171,7 +236,8 @@ export function createRuntimePtyQueryApi() {
     listSessions: readRuntimePtySessions,
     getAuthoritativeBufferSnapshotCapabilities: readSnapshotCapabilities,
     hasPty: hasRuntimePty,
-    getMainBufferSnapshot: readRuntimeBufferSnapshot
+    getMainBufferSnapshot: readRuntimeBufferSnapshot,
+    getPlaceholderImages: readRuntimePlaceholderImages
   } satisfies Pick<
     PtyApi,
     | 'hasChildProcesses'
@@ -181,5 +247,6 @@ export function createRuntimePtyQueryApi() {
     | 'getAuthoritativeBufferSnapshotCapabilities'
     | 'hasPty'
     | 'getMainBufferSnapshot'
+    | 'getPlaceholderImages'
   >
 }

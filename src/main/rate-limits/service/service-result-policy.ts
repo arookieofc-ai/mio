@@ -3,6 +3,9 @@ import type {
   ProviderRateLimits
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { RateLimitServiceFetchControl } from './service-fetch-control'
+import { overageCarriesTurns } from '../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
+import { claudeLoginRefused } from '../providers/claude/claude-usage-result'
+import { validResetAt } from '../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import {
   LONG_STALE_THRESHOLD_MS,
   MAX_ACTIVE_FAILURE_STREAK,
@@ -36,6 +39,21 @@ export function withoutResetWindows(limits: ProviderRateLimits, now: number): Pr
   }
 }
 
+export function spentClaudeWindows(previous: ProviderRateLimits, now: number): ProviderRateLimits {
+  const spent = (window?: RateLimitWindow | null): RateLimitWindow | null =>
+    window && window.usedPercent >= 100 && (validResetAt(window.resetsAt) ?? 0) > now
+      ? window
+      : null
+  return {
+    ...previous,
+    session: spent(previous.session),
+    weekly: spent(previous.weekly),
+    fableWeekly: spent(previous.fableWeekly),
+    monthly: spent(previous.monthly),
+    extraUsage: null
+  }
+}
+
 export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetchControl {
   protected applyStalePolicy(
     fresh: ProviderRateLimits,
@@ -61,6 +79,14 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
       return fresh
     }
 
+    if (fresh.provider === 'claude') {
+      const before = previous.usageMetadata?.authProvenance
+      const after = fresh.usageMetadata?.authProvenance
+      if (claudeLoginRefused(fresh) || (before && after && before !== after)) {
+        return fresh
+      }
+    }
+
     const failureKind = fresh.usageMetadata?.failureKind
     // Only Claude's lapsed token renews itself when its CLI next runs; others may be a real expiry.
     const staleThresholdMs =
@@ -69,11 +95,12 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
         ? LONG_STALE_THRESHOLD_MS
         : STALE_THRESHOLD_MS
     const now = Date.now()
-    if (now - previous.updatedAt > staleThresholdMs) {
+    const expired = now - previous.updatedAt > staleThresholdMs
+    if (expired && (fresh.provider !== 'claude' || overageCarriesTurns(previous.extraUsage))) {
       return fresh
     }
 
-    const current = withoutResetWindows(previous, now)
+    const current = expired ? spentClaudeWindows(previous, now) : withoutResetWindows(previous, now)
     if (!hasUsageWindows(current)) {
       return fresh
     }

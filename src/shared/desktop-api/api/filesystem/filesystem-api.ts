@@ -89,6 +89,7 @@ export type FilesystemApi = {
       isImage?: boolean
       mimeType?: string
       fileIdentity?: string
+      contentByteLength?: number
     }>
     /** A PDF preview's bytes, for the renderer that minted its mio-media URL only. */
     readPreviewRange: (args: { url: string; offset: number; length: number }) => Promise<Uint8Array>

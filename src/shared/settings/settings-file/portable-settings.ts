@@ -29,7 +29,8 @@ const oneOf =
  * A key missing from the file means Mio's default, so do not list a setting that:
  * - names a path, command, environment variable, account, permission or secret (dotfiles are public,
  *   and whoever controls the file must not be able to run code);
- * - starts differently for new and existing profiles;
+ * - starts differently for new and existing profiles. agentDefaultSurface shipped first, so a new
+ *   profile writes its Chat start into the file;
  * - Mio itself changes (such as a last-used choice), or that changes a setting not listed here.
  */
 const PORTABLE_SETTING_CHECKS = {
@@ -157,6 +158,7 @@ const PORTABLE_SETTING_CHECKS = {
   nativeChatLinkPreviews: bool,
   nativeChatOpenedPullRequests: bool,
   nativeChatComposerSpellcheck: bool,
+  nativeChatPromptHistory: bool,
   nativeChatPromptSuggestions: bool
 } as const satisfies { readonly [K in keyof GlobalSettings]?: ValueCheck }
 

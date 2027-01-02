@@ -146,6 +146,8 @@ export type UISliceContextual = {
   markWorktreeCardsUpdateNoticeSeen: () => void
   worktreeCardsIntroNoticeSeen: boolean
   markWorktreeCardsIntroNoticeSeen: () => void
+  threadsStatusTipSeen: boolean
+  markThreadsStatusTipSeen: () => void
   /** Open intro note's switch position; 'new' previews the new cards without saving. Not persisted. */
   worktreeCardsIntroChoice: WorktreeCardsIntroChoice | null
   setWorktreeCardsIntroChoice: (choice: WorktreeCardsIntroChoice | null) => void

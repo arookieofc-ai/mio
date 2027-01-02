@@ -11,6 +11,11 @@ import {
 } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_MAX_MEMBERS, type Bot, type BotMember } from '../../../../shared/bot-types'
+import {
+  matchesSearchWords,
+  toSearchWords,
+  type ComposedSearchQuery
+} from '../../../../shared/quick-open/composed-search-text'
 import { BotMemberAvatar, BotOwnerAvatar } from './bot-connector-people'
 import type { BotWhoCanAskFound, BotWhoCanAskService } from './BotWhoCanAskList'
 
@@ -52,8 +57,8 @@ function useMemberSearch(
   return { search, retry: () => setAttempt((count) => count + 1) }
 }
 
-const matches = (name: string, needle: string): boolean =>
-  needle === '' || name.toLowerCase().includes(needle)
+const matches = (name: string, words: readonly ComposedSearchQuery[]): boolean =>
+  matchesSearchWords(name.toLowerCase(), words)
 
 // Saved as the chips draw it: a found person's picture is kept, their handle isn't; an app is
 // marked so, so it draws as one.
@@ -103,7 +108,8 @@ export function BotWhoCanAskPicker({
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<BotMember[]>([])
   const { search, retry } = useMemberSearch(service, query)
-  const needle = query.trim().toLowerCase()
+  const searchWords = toSearchWords(query)
+  const needle = searchWords.length === 0 ? '' : query.trim().toLowerCase()
   const listed = service.listed(bot.members)
   const added = new Set(listed.map((member) => member.id))
   const full =
@@ -121,7 +127,8 @@ export function BotWhoCanAskPicker({
     id === service.ownerId || (service.otherOwnerIds?.includes(id) ?? false)
   const addable = found.filter((person) => !added.has(person.id) && !isOwner(person.id))
   const withAccess = listed.filter(
-    (member) => matches(member.name || member.id, needle) || found.some((p) => p.id === member.id)
+    (member) =>
+      matches(member.name || member.id, searchWords) || found.some((p) => p.id === member.id)
   )
   const ownerShown = needle === '' || found.some((person) => isOwner(person.id))
   const idle = needle === '' ? service.idleHint : undefined

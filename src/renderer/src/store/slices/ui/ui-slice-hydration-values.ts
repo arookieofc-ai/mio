@@ -111,6 +111,7 @@ export function hydrateOneShotNoticesSeen(
   | 'codexSharedSettingsNoticeSeen'
   | 'worktreeCardsUpdateNoticeSeen'
   | 'worktreeCardsIntroNoticeSeen'
+  | 'threadsStatusTipSeen'
   | 'claudeDiffPanelNoticeSeen'
 > {
   return {
@@ -120,6 +121,7 @@ export function hydrateOneShotNoticesSeen(
     codexSharedSettingsNoticeSeen: ui.codexSharedSettingsNoticeSeen === true,
     worktreeCardsUpdateNoticeSeen: ui.worktreeCardsUpdateNoticeSeen === true,
     worktreeCardsIntroNoticeSeen: ui.worktreeCardsIntroNoticeSeen === true,
+    threadsStatusTipSeen: ui.threadsStatusTipSeen === true,
     claudeDiffPanelNoticeSeen: ui.claudeDiffPanelNoticeSeen === true
   }
 }

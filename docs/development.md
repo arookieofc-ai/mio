@@ -13,7 +13,7 @@ The server, its workers, and its packaged dependencies target Node 24. The compa
 `pnpm install` compiles native modules such as `node-pty`, so a fresh machine also needs:
 
 - **macOS**: Xcode Command Line Tools (`xcode-select --install`).
-- **Windows**: Python 3 and Visual Studio Build Tools with the "Desktop development with C++" workload.
+- **Windows** requires Python 3 and Visual Studio Build Tools with the "Desktop development with C++" workload. For a full desktop build, install Rust 1.96 or newer with Cargo and the MSVC toolchain through rustup.
 - **Linux**: a C++ toolchain, Python 3, Electron's libraries, and `xvfb` (used by `*.electron.test.ts` when `DISPLAY` is unset). On Ubuntu 24.04+ and Debian 13+ (older releases name the last package `libasound2`):
 
   ```bash

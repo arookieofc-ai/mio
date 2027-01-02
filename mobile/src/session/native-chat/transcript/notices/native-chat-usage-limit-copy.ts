@@ -28,19 +28,55 @@ export function nativeChatUsageLimitText(
     : t('chat.usageLimit.reached', '{{agent}} hit its usage limit.', { agent })
 }
 
+/** The card's sentence once the limit has reset. */
+export function nativeChatUsageLimitHasReset(
+  limit: AgentSessionUsageLimit | undefined,
+  agentName: string | null | undefined,
+  t: Translate
+): string {
+  const agent = agentName || t('chat.usageLimit.theAgent', 'The agent')
+  const say = (): string => {
+    switch (limit?.window) {
+      case 'session':
+        return t('chat.usageLimit.sessionHasReset', "{{agent}}'s session limit has reset", {
+          agent
+        })
+      case 'weekly':
+        return t('chat.usageLimit.weeklyHasReset', "{{agent}}'s weekly limit has reset", { agent })
+      case 'weeklyModel':
+        return t(
+          'chat.usageLimit.weeklyModelHasReset',
+          "{{agent}}'s weekly model limit has reset",
+          {
+            agent
+          }
+        )
+      case 'credits':
+        return t('chat.usageLimit.creditsHasReset', "{{agent}}'s extra usage limit has reset", {
+          agent
+        })
+      case undefined:
+        return t('chat.usageLimit.limitHasReset', "{{agent}}'s limit has reset", { agent })
+    }
+  }
+  // iOS can't balance lines: keep the last word from standing alone.
+  return say().replace(/ (?=\S+$)/, '\u00A0')
+}
+
 /** One status line: when the limit resets, then what Mio will do about it. */
 export function nativeChatUsageLimitStatusText(
   status: {
     resetsAt: number | undefined
     resetPassed: boolean
+    hasReset?: boolean
     autoContinue: Exclude<NativeChatUsageLimitAutoContinueKind, 'off'> | null
   },
   t: Translate,
   locale: string
 ): string {
-  const { resetsAt, resetPassed, autoContinue } = status
+  const { resetsAt, resetPassed, hasReset = false, autoContinue } = status
   const parts = [
-    resetsAt === undefined
+    resetsAt === undefined || hasReset
       ? null
       : resetPassed
         ? t('chat.usageLimit.statusResetAt', 'Reset at {{time}}', {

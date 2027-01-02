@@ -91,6 +91,22 @@ export class AgentModelCatalogFailures {
     }
   }
 
+  /** Offline fallbacks apply normal backoff without overwriting a held availability verdict. */
+  offlineFallback(fingerprint: string, agent: string, unavailable?: AgentSessionUnavailable): void {
+    const existing = this.failures.get(fingerprint)
+    if (!unavailable && existing?.unavailable) {
+      this.failures.set(fingerprint, { ...existing, failedAt: this.now() })
+      return
+    }
+    this.probeFailed(
+      fingerprint,
+      agent,
+      unavailable
+        ? new AgentModelCatalogUnavailableError(unavailable)
+        : new Error(`${agent} model listing fell back to bundled catalog`)
+    )
+  }
+
   /** Failed probes replace prior verdicts; only a reason a chat start would give is held. */
   probeFailed(fingerprint: string, agent: string, error: unknown): void {
     const unavailable =

@@ -134,7 +134,8 @@ export class AcpStructuredPrompts {
       reply = entry.presentation.reply(input.response)
     } catch (error) {
       throw new AgentSessionPromptAnswerRejectedError(
-        error instanceof Error ? error.message : String(error)
+        error instanceof Error ? error.message : String(error),
+        { cause: error }
       )
     }
     entry.claimed = true

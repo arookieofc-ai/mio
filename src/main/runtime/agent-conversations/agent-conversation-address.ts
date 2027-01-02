@@ -22,7 +22,7 @@ import { isReverseLookupUnavailable } from '../../agent-hooks/identity/agent-ide
 export type ResolvedAgentConversation =
   | {
       kind: 'chat'
-      /** The conversation's /clear root, the ID Copy Mio Session ID copies. */
+      /** The conversation's /clear root, the ID Copy ID > Mio Session ID copies. */
       mioSessionId: MioSessionId
       record: AgentSessionConversationView
       store: AgentSessionRecordReader
@@ -89,7 +89,7 @@ export async function resolveAgentConversation(
     // says nothing about whether the agent exists or where.
     throw new AgentConversationRefusal(
       CODES.unavailable,
-      `Mio can't tell what ${text} names: no agent here has that ID, and this identity file can't look up provider conversation ids in the current version. Copy the agent's ID with Copy Mio Session ID, or find it with \`mio agent list\`.`
+      `Mio can't tell what ${text} names: no agent here has that ID, and this identity file can't look up provider conversation ids in the current version. Copy the agent's ID with Copy ID > Mio Session ID, or find it with \`mio agent list\`.`
     )
   }
   if (Array.isArray(linked) && linked.length > 0) {
@@ -102,7 +102,7 @@ export async function resolveAgentConversation(
       )
     : new AgentConversationRefusal(
         CODES.invalidId,
-        `${text || 'That'} is not an Mio session ID. Find agents' IDs with \`mio agent list\`, or copy one with Copy Mio Session ID.`
+        `${text || 'That'} is not an Mio session ID. Find agents' IDs with \`mio agent list\`, or copy one with Copy ID > Mio Session ID.`
       )
 }
 

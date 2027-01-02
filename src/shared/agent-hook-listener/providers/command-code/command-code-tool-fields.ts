@@ -10,7 +10,7 @@ import {
   readStopAssistantMessage,
   setToolOutputFromHookResponse
 } from '../../interactive-tool'
-import { readLastCommandCodeAssistantFromTranscript } from '../../command-code-transcript'
+import { readLastCommandCodeAssistantFromTranscript } from './command-code-transcript'
 
 export function extractCommandCodeToolFields(
   eventName: unknown,

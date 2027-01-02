@@ -31,7 +31,7 @@ export function isTerminalDropWindowsPathLike(path: string): boolean {
   return isWindowsAbsolutePathLike(path) || path.includes('\\')
 }
 
-export function canPasteImageDropPathRaw(path: string, targetShell: TerminalTargetShell): boolean {
+function canPasteImageDropPathRaw(path: string, targetShell: TerminalTargetShell): boolean {
   if (hasControlByte(path)) {
     return false
   }

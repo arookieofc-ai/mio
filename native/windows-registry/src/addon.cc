@@ -1,4 +1,4 @@
-// Read-only Windows registry value enumeration for Mio.
+// Read-only Windows registry value enumeration for Mio, and the id of the current sign-in.
 //
 // Vendored from windows-native-registry@3.2.2 (MIT, Eugene Pankov), reduced to the one
 // entry point Mio calls. The upstream write surface (setValue/createKey/deleteKey) is
@@ -14,6 +14,7 @@
 
 #include <napi.h>
 #include <windows.h>
+#include <sddl.h>
 
 #include <memory>
 #include <vector>
@@ -115,10 +116,32 @@ Napi::Value GetKey(const Napi::CallbackInfo& info) {
   return values;
 }
 
+// The logon SID of this process (S-1-5-5-X-Y), as `whoami /logonid` prints it, without a child process.
+Napi::Value LogonSid(const Napi::CallbackInfo& info) {
+  auto env = info.Env();
+  HANDLE token = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+    return env.Null();
+  }
+  alignas(TOKEN_GROUPS) BYTE buffer[sizeof(TOKEN_GROUPS) + SECURITY_MAX_SID_SIZE];
+  DWORD size = 0;
+  const BOOL read = GetTokenInformation(token, TokenLogonSid, buffer, sizeof(buffer), &size);
+  CloseHandle(token);
+  const auto* groups = reinterpret_cast<const TOKEN_GROUPS*>(buffer);
+  LPWSTR text = nullptr;
+  if (!read || groups->GroupCount < 1 || !ConvertSidToStringSidW(groups->Groups[0].Sid, &text)) {
+    return env.Null();
+  }
+  auto sid = Napi::String::New(env, reinterpret_cast<const char16_t*>(text));
+  LocalFree(text);
+  return sid;
+}
+
 }  // namespace
 
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("getKey", Napi::Function::New(env, GetKey));
+  exports.Set("logonSid", Napi::Function::New(env, LogonSid));
   return exports;
 }
 

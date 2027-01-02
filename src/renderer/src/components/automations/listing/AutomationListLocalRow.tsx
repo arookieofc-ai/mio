@@ -3,7 +3,6 @@ import { useBots } from '@/lib/bot-catalog'
 import { automationWebhookUrlCopy } from '@/components/bots/webhooks/automation-webhook-url'
 import { automationTargetLabel } from '../authoring/automation-bot-target-label'
 import { AutomationWontFireMark } from '../details/AutomationWontFireNote'
-import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { botAutomationWhen } from '../../bots/bot-automation-when'
 import {
   capturedAutomationOwner,
@@ -44,7 +43,7 @@ import {
 import { AutomationListLastRunCell } from './AutomationListLastRunCell'
 import { formatAutomationDateTime, formatAutomationNextRun } from '../automation-page-parts'
 import { getAutomationTargetAvailability } from '../hosts/automation-target-availability'
-import { getAgentLabel } from '../authoring/automation-draft-model'
+import { automationAgentLabel } from '../authoring/automation-bot-runs-in-chat'
 import { automationProjectName, type AutomationListRow } from './automation-list-row-identity'
 import { formatAutomationUsageSummary } from '../runs/automation-usage-model'
 import { automationsTableGridClass } from './automations-table-layout'
@@ -171,9 +170,7 @@ export function AutomationListLocalRow({
   const movedToDistro = useAppStore(
     (state) => wslMovedProjectForAutomation(state.wslMovedProjects, automation)?.distro ?? null
   )
-  const agentLabel = automation.bot
-    ? botAgentLabel(automation.agentId)
-    : getAgentLabel(automation.agentId)
+  const agentLabel = automationAgentLabel(automation)
   const hostLabel = automationRowHostLabel(row, automationRepo, hostLabelById)
   const agentTooltipLabel = `${agentLabel} · ${hostLabel} · ${formatAutomationUsageSummary(row.usageSummary ?? undefined, t, intlLocale)}`
   const canRunNow = automationRunAvailability.canRunNow && allows(row, 'run')

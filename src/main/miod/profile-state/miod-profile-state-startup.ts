@@ -53,6 +53,7 @@ export async function createMiodProfileStateStartup(
     runtime: 'miod',
     storageAuthority: 'runtime',
     initializeHomeWorkspace: localDesktop,
+    serverProfile: !localDesktop,
     writerIdleStopMs: miodProfileWriterIdleStopMs()
   })
   const authority = {

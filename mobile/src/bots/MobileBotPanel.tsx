@@ -138,6 +138,7 @@ export function MobileBotPanel(props: {
     hostKey: props.hostKey,
     botId: bot.id,
     chatIds: null,
+    allPeople: true,
     showing: listShown,
     reads: props.routeBot.itemReads
   })

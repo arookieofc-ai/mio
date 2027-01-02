@@ -13,6 +13,14 @@ export const TerminalHandle = lazyZodSchema(() =>
   })
 )
 
+export const TerminalPlaceholderImages = lazyZodSchema(() =>
+  TerminalHandle.extend({
+    imageIds: z.array(z.number().int().min(0).max(0xffffff)).max(1024),
+    screen: z.enum(['normal', 'alternate']),
+    paintedSeq: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional()
+  })
+)
+
 export const TerminalReadKittyFile = lazyZodSchema(() =>
   TerminalHandle.extend({
     path: z
@@ -45,8 +53,13 @@ export const TerminalReveal = lazyZodSchema(() =>
     worktreeId: requiredString('Missing worktree id').pipe(z.string().max(1024)),
     tabId: requiredString('Missing tab id').pipe(z.string().max(128)),
     leafId: requiredString('Missing leaf id').pipe(z.string().max(128)).optional(),
+    expiresAt: z.number().int().positive().optional(),
     executionHostId: OptionalExecutionHostId
   })
+)
+
+export const TerminalRevealReply = lazyZodSchema(() =>
+  z.object({ requestId: z.uuid(), revealed: z.boolean() }).strict()
 )
 
 /** Only inspectProcess accepts the decision-bearing process scan; sibling handle methods must not acquire this option. */

@@ -48,20 +48,27 @@ export function validateArtifactPublishRequest(
 }
 
 export async function publishArtifactFromSurface(
-  createRequest: () => Promise<ArtifactWriteRequest>
+  createRequest: () => Promise<ArtifactWriteRequest>,
+  signal?: AbortSignal
 ): Promise<ArtifactPublishResult | null> {
   try {
     // Why first and once: the click captures what is shared; a sign-in or retry must not re-read it.
     const request = validateArtifactPublishRequest(await createRequest())
-    if (!(await ensureArtifactAccountConnected())) {
+    if (signal?.aborted || !(await ensureArtifactAccountConnected())) {
       return null
     }
     for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (signal?.aborted || useAppStore.getState().settings?.artifactSharingEnabled !== true) {
+        return null
+      }
       const result = await callRuntimeRpc<ArtifactCloudOperation<ArtifactPublishResult>>(
         LOCAL_RUNTIME,
         'artifacts.publish',
         request
       )
+      if (signal?.aborted) {
+        return null
+      }
       if (result.status === 'ok') {
         showArtifactPublishedToast(result.value)
         return result.value
@@ -79,6 +86,9 @@ export async function publishArtifactFromSurface(
       if (attempt === 0 && (await reconnectArtifactAccount())) {
         continue
       }
+      if (signal?.aborted) {
+        return null
+      }
       toast.error(
         translate(
           'auto.components.artifacts.artifact-publish-flow.bba20daa6d',
@@ -88,6 +98,9 @@ export async function publishArtifactFromSurface(
       return null
     }
   } catch (error) {
+    if (signal?.aborted) {
+      return null
+    }
     console.error('Failed to publish artifact:', error)
     toast.error(
       translate(

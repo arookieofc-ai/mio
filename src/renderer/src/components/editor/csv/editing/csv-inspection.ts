@@ -1,5 +1,8 @@
 import { uiCollator } from '@/i18n/ui-intl-formatters'
-
+import {
+  includesComposedSearchText,
+  toSearchWords
+} from '../../../../../../shared/quick-open/composed-search-text'
 const NUMERIC_COLLATION: Intl.CollatorOptions = { numeric: true }
 export type CsvInspectionSort = { column: number; direction: 'ascending' | 'descending' }
 
@@ -9,13 +12,17 @@ export function csvInspectionRows(
   sort: CsvInspectionSort | null,
   intlLocale?: string
 ): number[] | null {
-  if (!filter && !sort) {
+  const searchWords = toSearchWords(filter)
+  if (searchWords.length === 0 && !sort) {
     return null
   }
-  const query = filter.toLocaleLowerCase()
   const result: number[] = []
   for (let row = 1; row < rows.length; row += 1) {
-    if (!query || rows[row]!.some((cell) => cell.toLocaleLowerCase().includes(query))) {
+    if (
+      searchWords.every((word) =>
+        rows[row]!.some((cell) => includesComposedSearchText(cell.toLocaleLowerCase(), word))
+      )
+    ) {
       result.push(row)
     }
   }

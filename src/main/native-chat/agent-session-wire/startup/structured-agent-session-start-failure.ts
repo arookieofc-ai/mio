@@ -36,7 +36,7 @@ import {
 export type AgentSessionStartRetry = 'safe' | 'never'
 
 /** A verdict whose start never reached a provider process, so a send's start may run it once more. */
-export type AgentSessionStartReplayKey = 'codex-relay-no-spawn'
+export type AgentSessionStartReplayKey = 'codex-relay-no-spawn' | 'acp-empty-model-list'
 
 /** An adapter's reading of one error in the chain: the agent's answer, final or declared
  *  temporary; Mio's own record of its transport ending with no answer once output drained; or

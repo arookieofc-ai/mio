@@ -7,7 +7,10 @@ import { AgentDefaultContextMenu } from './agent-combobox-items'
 import { entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
 import type { AgentPickerSetup } from '../../../../shared/agent-launch/picker/agent-launch-picker-search'
 import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
-
+import {
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../shared/quick-open/composed-search-text'
 /** A choice that is not an agent, such as "Blank Terminal" or "Use default agent". */
 export type AgentPickerChoice = {
   id: string
@@ -45,12 +48,7 @@ export const choiceMatches = (choice: AgentPickerChoice, query: string) => {
   if (choice.matches) {
     return choice.matches(query)
   }
-  const label = choice.label.toLowerCase()
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .every((word) => label.includes(word))
+  return matchesSearchWords(choice.label.toLowerCase(), toSearchWords(query))
 }
 
 export const setupRowKey = (setup: AgentPickerSetup) =>

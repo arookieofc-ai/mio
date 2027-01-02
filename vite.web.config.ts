@@ -10,7 +10,10 @@ import {
   RENDERER_CHUNK_SIZE_WARNING_LIMIT_KB
 } from './config/build-plugins/rollup-warning-filter'
 import { reactPluginOptions } from './config/build-plugins/react-compiler'
+import { createRendererChunkGrouping } from './config/build-plugins/renderer-chunk-groups'
 import { resolveBuildSourceCommit } from './config/scripts/build-identity/build-source-commit.mjs'
+
+const rendererChunks = createRendererChunkGrouping()
 
 export default defineConfig({
   root: resolve('src/renderer'),
@@ -19,6 +22,7 @@ export default defineConfig({
   base: './',
   plugins: [
     react(reactPluginOptions()),
+    rendererChunks.plugin,
     tailwindcss(),
     createPdfjsViewerAssetsPlugin(),
     createViteCacheRetentionPlugin()
@@ -44,6 +48,8 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: RENDERER_CHUNK_SIZE_WARNING_LIMIT_KB,
     rollupOptions: {
+      preserveEntrySignatures: 'strict',
+      output: { codeSplitting: { groups: rendererChunks.groups } },
       input: {
         'web-index': resolve('src/renderer/web-index.html'),
         space: resolve('src/renderer/space.html')

@@ -26,10 +26,25 @@ export function createTauriNativeLocalLogTailApi(
     ): (() => void) => listenNative('fs:localLogTailChanged', callback)
   }
   if (fallbackReadFile) {
-    api.readFile = async ({ filePath, includeLocalLogMetadata, connectionId, ...args }) =>
-      includeLocalLogMetadata === true && connectionId === undefined
-        ? invokeNative('mio_read_local_log_snapshot', { path: filePath })
-        : fallbackReadFile({ filePath, includeLocalLogMetadata, connectionId, ...args })
+    api.readFile = async ({ filePath, includeLocalLogMetadata, connectionId, ...args }) => {
+      if (!includeLocalLogMetadata || connectionId !== undefined) {
+        return fallbackReadFile({ filePath, includeLocalLogMetadata, connectionId, ...args })
+      }
+      const snapshot = await invokeNative<Awaited<ReturnType<typeof fallbackReadFile>>>(
+        'mio_read_local_log_snapshot',
+        { path: filePath }
+      )
+      if (snapshot.contentByteLength !== undefined || snapshot.isBinary) {
+        return snapshot
+      }
+      // Earlier hosts included an incomplete trailing record without its original byte offset.
+      const content = snapshot.content.slice(0, snapshot.content.lastIndexOf('\n') + 1)
+      return {
+        ...snapshot,
+        content,
+        contentByteLength: new TextEncoder().encode(content).byteLength
+      }
+    }
   }
   return api
 }

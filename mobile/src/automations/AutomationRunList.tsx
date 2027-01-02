@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { History, SlidersHorizontal } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,6 +21,11 @@ import { spacing } from '../theme/mobile-theme'
 import type { MobileAutomationRow, MobileAutomationRun } from './automation-reply-schema'
 import type { AutomationRunObservation, AutomationRunScope } from './use-automation-runs'
 import { toAutomationOwnerPrecondition } from '../../../src/shared/automations/ownership/automation-owner-precondition'
+import {
+  lowerComposedSearchText,
+  matchesSearchWords,
+  toSearchWords
+} from '../../../src/shared/quick-open/composed-search-text'
 import { automationRunStatusLabel, runMatchesOutcome } from './automation-run-presentation'
 
 function AutomationRunRow(props: { run: MobileAutomationRun; now: number; onPress: () => void }) {
@@ -102,13 +107,15 @@ export function AutomationRunsView(props: {
 }) {
   const t = useMobileTranslation()
   const now = useNow(60_000)
-  const { history } = props
-  const query = props.query.trim().toLocaleLowerCase()
-  const visible = history.runs.filter(
-    (run) =>
-      runMatchesOutcome(run, props.outcome) &&
-      (!query || run.title.toLocaleLowerCase().includes(query))
-  )
+  const { history, outcome } = props
+  const visible = useMemo(() => {
+    const words = toSearchWords(props.query)
+    return history.runs.filter(
+      (run) =>
+        runMatchesOutcome(run, outcome) &&
+        matchesSearchWords(lowerComposedSearchText(run.title), words)
+    )
+  }, [history.runs, outcome, props.query])
   const loadMore =
     history.cursor && props.connected
       ? {

@@ -19,6 +19,7 @@ export type ReattachPayloadSession = Pick<
   | 'pane'
   | 'pendingReattachFit'
   | 'recordRendererOrderedSeq'
+  | 'remotePtyIncarnationId'
   | 'rememberReattachPayloadAgentSignal'
   | 'schedulePendingStartupCommandDelivery'
   | 'cancelSavedResumeStartup'

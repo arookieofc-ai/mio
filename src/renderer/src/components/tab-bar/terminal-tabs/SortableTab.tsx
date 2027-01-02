@@ -78,7 +78,6 @@ export default function SortableTab({
   canToggleViewMode = false,
   isChatView = false,
   onToggleViewMode,
-  canSplitTerminal = true,
   nativeChat,
   namingFailure,
   closable = true,
@@ -374,7 +373,6 @@ export default function SortableTab({
             tab={tab}
             unifiedTabId={unifiedTabId}
             groupId={groupId}
-            isActive={isActive}
             tabCount={tabCount}
             hasTabsToRight={hasTabsToRight}
             hasTabsToLeft={hasTabsToLeft}
@@ -382,7 +380,6 @@ export default function SortableTab({
             closable={closable}
             canPin={canPin}
             canContinueInTerminal={canContinueInTerminal}
-            onActivate={onActivate}
             onClose={onClose}
             onCloseOthers={onCloseOthers}
             onCloseToRight={onCloseToRight}
@@ -394,7 +391,6 @@ export default function SortableTab({
             canToggleViewMode={canToggleViewMode}
             isChatView={isChatView}
             onToggleViewMode={onToggleViewMode}
-            canSplitTerminal={canSplitTerminal}
             nativeChat={nativeChat}
           />
         </React.Suspense>

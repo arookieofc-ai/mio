@@ -172,6 +172,12 @@ export const daemonLifecycleSchema = lazyZodSchema(() =>
         reason: z.enum(DAEMON_RETIRE_REASONS),
         live_session_count_bucket: z.enum(DAEMON_LIFECYCLE_SESSION_BUCKETS)
       })
+      .strict(),
+    z
+      .object({
+        transition: z.literal(DAEMON_LIFECYCLE_TRANSITIONS[2]),
+        app_version_match: z.enum(DAEMON_ADOPTED_APP_VERSION_MATCH)
+      })
       .strict()
   ])
 )

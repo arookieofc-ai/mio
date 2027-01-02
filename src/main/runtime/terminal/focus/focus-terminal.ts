@@ -1,3 +1,4 @@
+import { revealOnDesktop } from './local-desktop-reveal'
 import { MioRuntimeWithWaitForLeafPtyId } from '../view/renderer-terminal-snapshot'
 import type { RuntimeTerminalFocus } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type {
@@ -176,12 +177,20 @@ export abstract class MioRuntimeWithFocusTerminal extends MioRuntimeWithWaitForL
     })
   }
 
-  async revealTerminalPane(target: TerminalPaneRevealTarget): Promise<RuntimeTerminalReveal> {
-    const notifier = this.notifier
-    if (!notifier?.revealTerminalPane) {
-      throw new Error('renderer_unavailable')
+  async revealTerminalPane(
+    target: TerminalPaneRevealTarget,
+    signal?: AbortSignal
+  ): Promise<RuntimeTerminalReveal> {
+    const expired = () =>
+      signal?.aborted || (target.expiresAt !== undefined && target.expiresAt <= Date.now())
+    if (expired()) {
+      return { ...target, navigated: false }
     }
-    return { ...target, navigated: await notifier.revealTerminalPane(target) }
+    const notifier = this.notifier
+    const navigated = notifier?.revealTerminalPane
+      ? await notifier.revealTerminalPane(target, signal)
+      : await revealOnDesktop(this, target, signal)
+    return { ...target, navigated: navigated && !expired() }
   }
 
   protected getPtyIdsForExplicitTabClose(worktreeId: string, tabId: string): string[] {

@@ -21,6 +21,7 @@ import {
 } from '../../host-screen/workspace-options/workspace-option-rows'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
+import { useBotDraftBack } from '../use-bot-draft-back'
 import { useClipboardWriter } from '../../platform/clipboard/clipboard'
 import { SettingsNote, SettingsSection } from '../../settings/settings-screen-frame'
 import { spacing } from '../../theme/mobile-theme'
@@ -150,12 +151,27 @@ export function MobileBotWebhookSecret(props: {
     setSecretSave(props.hook.hookId, null)
     props.onDone()
   }
+  const dirty =
+    !generated && (adapter !== (props.hook.adapter ?? 'standard') || secret.trim().length > 0)
+  const guard = useBotDraftBack(
+    dirty,
+    busy,
+    props.hook.adapter
+      ? t('bots.webhooks.secret.changeTitle', 'Change signing secret')
+      : t('bots.webhooks.secret.addTitle', 'Add signing secret'),
+    props.onDone
+  )
+  const cancel = () => {
+    if (!busy && !guard.back()) {
+      props.onDone()
+    }
+  }
   // This page owns Back on its step: it waits out a save, and on the ready page is Done.
   useBackClaim(() => {
     if (generated) {
       finish()
-    } else if (!busy) {
-      props.onDone()
+    } else {
+      cancel()
     }
     return true
   })
@@ -238,7 +254,7 @@ export function MobileBotWebhookSecret(props: {
         }
         leading={{
           label: t('bots.webhooks.cancel', 'Cancel'),
-          onPress: props.onDone,
+          onPress: cancel,
           disabled: busy
         }}
         trailing={{
@@ -305,6 +321,7 @@ export function MobileBotWebhookSecret(props: {
           />
         </View>
       )}
+      {guard.prompt}
     </>
   )
 }

@@ -2,6 +2,7 @@ import '../memory/host-malloc-tunables-claim'
 import '../ipc/pty/host-env/inherited-mio-identity-claim'
 import { parseArgs } from './launch/daemon-command-arguments'
 import { readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { startDaemon, type DaemonHandle } from './server/daemon-main'
 import { createPtySubprocess } from './pty-subprocess/pty-subprocess'
 import { warmWindowsConptyOnce } from './pty-subprocess/windows-conpty-warmup'
@@ -21,6 +22,11 @@ import { MacosLoginSessionDeathWatch } from './process-scopes/macos-login-sessio
 import { readCurrentProcessMacSystemResolverHealth } from '../network/macos-system-resolver-health'
 import { readCurrentDaemonReadyIdentity } from './endpoint/identity/daemon-ready-identity'
 import { publishDaemonPidFile } from './launch/daemon-spawner'
+import {
+  readNodeDaemonSession,
+  startNodeDaemonRun,
+  type NodeDaemonRunRecord
+} from './launch/node-daemon-run-record'
 import { initializeTerminalScopes } from './process-scopes/terminal-scopes-runtime'
 import {
   isNativePtyException,
@@ -92,9 +98,18 @@ async function main(): Promise<void> {
   let daemon: DaemonHandle | null = null
   let deathWatch: MacosLoginSessionDeathWatch | null = null
   let shuttingDown = false
+  let daemonRun: Promise<NodeDaemonRunRecord | null> | undefined
+  let markerCleanup: Promise<void> | undefined
   const shutdownDeadline = createDaemonShutdownDeadline(daemonLog, () => daemon)
+  const exitCleanly = async (): Promise<never> => {
+    await markerCleanup
+    shutdownDeadline.cancel()
+    process.exit(0)
+  }
   const beginShutdown = (): void => {
     shuttingDown = true
+    // Shutdown may arrive while the startup marker is still being published.
+    markerCleanup ??= daemonRun?.then((run) => run?.end())
     shutdownDeadline.start()
     // Mark the stop before teardown: losing the AppImage mount to scope shutdown can interrupt it with SIGBUS.
     daemon?.recordStopRequested()
@@ -115,8 +130,7 @@ async function main(): Promise<void> {
     } catch (err) {
       daemonLog.log('shutdown-error', { message: (err as Error)?.message })
     } finally {
-      shutdownDeadline.cancel()
-      process.exit(0)
+      await exitCleanly()
     }
   }
 
@@ -229,12 +243,9 @@ async function main(): Promise<void> {
       deathWatch?.stop()
       shuttingDown = true
       daemonLog.log('shutdown', { reason: 'idle' })
-      process.exit(0)
+      void exitCleanly()
     },
-    onRpcShutdown: () => {
-      shutdownDeadline.cancel()
-      process.exit(0)
-    },
+    onRpcShutdown: () => void exitCleanly(),
     onShutdownRequested: beginShutdown
   })
   deathWatch?.start()
@@ -243,6 +254,20 @@ async function main(): Promise<void> {
     process.send({ type: 'ready', ...readyIdentity })
   }
   daemonLog.log('ready')
+
+  if (!('bun' in process.versions) && pidPath && launchNonce) {
+    const session = await readNodeDaemonSession(readyIdentity.bootId)
+    if (session && !shuttingDown) {
+      daemonRun = startNodeDaemonRun(dirname(pidPath), {
+        ...readyIdentity,
+        ...session,
+        launchNonce,
+        socketPath,
+        tokenPath,
+        ...(appVersion ? { appVersion } : {})
+      })
+    }
+  }
 
   warmWindowsConptyOnce()
   // Log native-addon availability without stderr and pay dlopen cost before the first teardown.

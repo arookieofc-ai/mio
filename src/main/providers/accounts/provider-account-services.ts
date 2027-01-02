@@ -1,6 +1,7 @@
 // Keep Electron imports out: both desktop and miod bundle these account services.
 import type { Store } from '../../persistence/loading-store/store'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { ClaudeUsageCheckpoint } from '../../rate-limits/service/claude-usage-checkpoint'
 import { CodexRuntimeHomeService } from '../../codex-accounts/runtime-home-service'
 import { CodexAccountService } from '../../codex-accounts/service'
 import { ClaudeRuntimeAuthService } from '../../claude-accounts/runtime-auth-service'
@@ -197,6 +198,9 @@ export function createProviderAccountServices(
     )
   )
   // Every host runs the poll timer; ticks fetch only while a window or remote reader watches.
+  void rateLimits.restoreClaudeUsage(
+    new ClaudeUsageCheckpoint(store.getProfileStorageDirectory(), () => store.getSettings())
+  )
   rateLimits.start({ fetchImmediately: false })
   return { rateLimits, codexRuntimeHome, codexAccounts, claudeRuntimeAuth, claudeAccounts }
 }

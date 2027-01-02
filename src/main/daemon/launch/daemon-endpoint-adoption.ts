@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { DaemonClient } from '../transport/client/daemon-client'
 import type { DaemonEndpointIdentity } from '../protocol/daemon-hello-protocol'
 import { readDaemonProcessIncarnation } from '../endpoint/identity/daemon-ready-identity'
+import { noteObservedDaemonLaunchNonce } from '../observability/found-daemon-end'
 import {
   type DaemonPidFile,
   type DaemonProcessHandle,
@@ -35,8 +36,9 @@ export async function holdDaemonAdoptionLease(
   const client = connectedClient ?? new DaemonClient({ socketPath, tokenPath })
   try {
     await client.ensureConnected()
+    const actualIdentity = readDaemonEndpointIdentity(client)
+    noteObservedDaemonLaunchNonce(actualIdentity?.launchNonce)
     if (expectedIdentity) {
-      const actualIdentity = readDaemonEndpointIdentity(client)
       if (
         !actualIdentity ||
         actualIdentity.pid !== expectedIdentity.pid ||

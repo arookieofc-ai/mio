@@ -1,4 +1,8 @@
 import { useEffect, useEffectEvent } from 'react'
+import {
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../../shared/quick-open/composed-search-text'
 
 /** Hide shortcuts on narrow cards so labels keep the room. */
 export function LandingItemShortcut({ label }: { label: string | null }): React.JSX.Element | null {
@@ -13,8 +17,7 @@ export function LandingItemShortcut({ label }: { label: string | null }): React.
 }
 
 export function landingQueryMatches(label: string, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  return needle === '' || label.toLowerCase().includes(needle)
+  return matchesSearchWords(label.toLowerCase(), toSearchWords(query))
 }
 
 /** Fires after a result group commits a different set of rows, never on a re-render that

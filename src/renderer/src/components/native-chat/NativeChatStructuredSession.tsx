@@ -311,7 +311,7 @@ export function NativeChatStructuredSession(input: Omit<NativeChatStructuredView
                                   structuredAttachments
                                   runtimeContext={imageRuntimeContext}
                                   deliveryNotices={deliveryNotices}
-                                  {...{ turnBot, botHome: bot.kickoff, timedRows }}
+                                  {...{ turnBot, botHome: bot.kickoff, timedRows, transport }}
                                   turnDiffSource={turnDiffSource}
                                   workerChip={<NativeChatWorkerChipSlot />}
                                 />

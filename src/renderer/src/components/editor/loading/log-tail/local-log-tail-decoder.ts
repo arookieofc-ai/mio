@@ -9,19 +9,13 @@ export type LocalLogTailDecodeResult =
   | { kind: 'limit' }
 
 export class LocalLogTailDecoder {
-  readonly initialVisibleContent: string
-  private byteOffset: number
-  private fileIdentity: string
   private readonly decoder = new TextDecoder('utf-8')
   private lineCarry = ''
 
-  constructor(snapshotContent: string, fileIdentity: string) {
-    const lastCompleteLineEnd = snapshotContent.lastIndexOf('\n') + 1
-    this.initialVisibleContent = snapshotContent.slice(0, lastCompleteLineEnd)
-    // Reread the trailing record as bytes to preserve UTF-8 code points split at snapshot EOF.
-    this.byteOffset = new TextEncoder().encode(this.initialVisibleContent).byteLength
-    this.fileIdentity = fileIdentity
-  }
+  constructor(
+    private byteOffset: number,
+    private fileIdentity: string
+  ) {}
 
   get nextByteOffset(): number {
     return this.byteOffset

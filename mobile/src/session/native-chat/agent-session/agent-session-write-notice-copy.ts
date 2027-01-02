@@ -1,4 +1,5 @@
 import { expiredAttachmentsSentence } from '../../../../../src/shared/agent-session/failures/agent-session-attachment-failure-words'
+import { promptAnswerProblemSentence } from '../../../../../src/shared/agent-session/failures/agent-session-prompt-answer-words'
 import { agentSessionFailureSentence } from '../../../../../src/shared/agent-session/failures/agent-session-failure-words'
 import type {
   AgentSessionWriteNoticePart,
@@ -14,7 +15,7 @@ function noticeSentenceKeys(value: string): AgentSessionWriteNoticeSentence[] {
 }
 
 const WRITE_NOTICE_SENTENCE_KEYS = noticeSentenceKeys(
-  'notDoneReadHistory notDoneSend tryAgainComposerSend messageNotSaved notDoneStop notDoneStopTask notDoneStopTasks notDoneAnswer notDoneOption notDoneCommand notDoneGoalChangeIncomplete notDoneQueuedEdit restartFailed capacity outcomeUnknown sendOutcomeLost continuationSuperseded questionChanged cancelNotSaved historyUnreadable historyUnusable historyUnavailable diskFull freeDiskSpace savedInOtherFolder savedByNewerMio updateMioToKeepUsing chatSavedByNewerMio updateMioToOpenChat unsupported notAvailable cannotRunHere unreachable recordFailed attachmentExpired reattachFile reattachFiles conversationCleared openCurrentConversation clearUnfinished commandRunning waitForCommand agentStarting waitForStart turnActive waitForTurn promptPending answerFirst backgroundTasksRunning waitForBackgroundTasks messagesUnsettled settleEarlierMessage agentStillWorking runClearWhenDone clearAfterAnswer runCompactWhenDone compactAfterAnswer clearAfterRetry compactAfterRetry clearAfterSending compactAfterSending pendingWork queueTooLarge shrinkQueue messageTooLarge shortenMessage optionRejected goalsUnsupported agentRefused ownerUnproven reopenChat terminalAgentHoldsChat quitTerminalAgent hostReconciling waitMoment recordUnreadable mailOwnerUnconfirmed chatNotFound startNewChat tryAgain'
+  'notDoneReadHistory notDoneSend tryAgainComposerSend messageNotSaved notDoneStop notDoneStopTask notDoneStopTasks notDoneAnswer notDoneOption notDoneCommand notDoneGoalChangeIncomplete notDoneQueuedEdit restartFailed capacity outcomeUnknown sendOutcomeLost continuationSuperseded questionChanged cancelNotSaved historyUnreadable historyUnusable historyUnavailable diskFull freeDiskSpace savedInOtherFolder savedByNewerMio updateMioToKeepUsing chatSavedByNewerMio updateMioToOpenChat unsupported notAvailable cannotRunHere unreachable recordFailed attachmentExpired reattachFile reattachFiles conversationCleared openCurrentConversation clearUnfinished commandRunning waitForCommand agentStarting waitForStart turnActive waitForTurn promptPending answerFirst backgroundTasksRunning waitForBackgroundTasks messagesUnsettled settleEarlierMessage agentStillWorking runClearWhenDone clearAfterAnswer runCompactWhenDone compactAfterAnswer clearAfterRetry compactAfterRetry clearAfterSending compactAfterSending pendingWork queueTooLarge shrinkQueue messageTooLarge shortenMessage promptAnswerInvalid optionRejected goalsUnsupported agentRefused ownerUnproven reopenChat terminalAgentHoldsChat quitTerminalAgent hostReconciling waitMoment recordUnreadable mailOwnerUnconfirmed chatNotFound startNewChat tryAgain'
 )
 
 // The one list of sentences saying the chat's computer needs a newer Mio: with its shared update line
@@ -93,7 +94,9 @@ export function mobileAgentSessionWriteNoticeText(
           ? part.text
           : 'expiredAttachmentNames' in part
             ? expiredAttachmentsSentence(part.expiredAttachmentNames, say)
-            : agentSessionFailureSentence(part.failure, part.surface, part.context, say)
+            : 'answerProblem' in part
+              ? promptAnswerProblemSentence(part.answerProblem, say)
+              : agentSessionFailureSentence(part.failure, part.surface, part.context, say)
     )
   )
 }

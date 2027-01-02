@@ -175,6 +175,7 @@ export function SectionHeader({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         style={({ pressed }) => [s.label, ...band, pressed && s.pressed]}
       >
         {label}

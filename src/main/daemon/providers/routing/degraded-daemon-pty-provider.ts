@@ -157,9 +157,7 @@ export class DegradedDaemonPtyProvider implements IPtyProvider {
     return this.providerFor(id).getCwd(id)
   }
 
-  async getInitialCwd(id: string): Promise<string> {
-    return this.providerFor(id).getInitialCwd(id)
-  }
+  getInitialCwd = async (id: string): Promise<string> => this.providerFor(id).getInitialCwd(id)
 
   async getAppliedSize(id: string): Promise<{ cols: number; rows: number } | null> {
     return (await this.providerFor(id).getAppliedSize?.(id)) ?? null
@@ -171,6 +169,9 @@ export class DegradedDaemonPtyProvider implements IPtyProvider {
   ): Promise<PtyProviderBufferSnapshot | null> {
     return (await this.providerFor(id).getBufferSnapshot?.(id, opts)) ?? null
   }
+
+  getImages = async (id: string, paintedSeq?: number) =>
+    (await this.providerFor(id).getImages?.(id, paintedSeq)) ?? []
 
   supportsVisibleProjectionSnapshot(id: string): boolean {
     return this.providerFor(id).supportsVisibleProjectionSnapshot?.(id) === true

@@ -286,6 +286,8 @@ export function ListRow({
             }
           : { ...inertState, checked: selected, selected }
       }
+      // The page reads only the aria form.
+      aria-expanded={expanded}
       testID={testID}
       style={({ pressed }) => [...rowStyle, pressed && listRowStyles.pressed]}
     >

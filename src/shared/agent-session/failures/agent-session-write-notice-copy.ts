@@ -1,6 +1,7 @@
 // The sentences a chat notice is made of, each whole so desktop can translate it on its own.
 
 import type { AgentSessionFailureFact } from './agent-session-failure'
+import type { AgentSessionPromptAnswerProblem } from './agent-session-prompt-answer-problem'
 import {
   AGENT_STARTING,
   AGENT_STILL_WORKING,
@@ -87,6 +88,7 @@ export const AGENT_SESSION_WRITE_NOTICE_COPY = {
   shrinkQueue: 'Delete a queued message, or wait for one to go through, then try again.',
   messageTooLarge: 'It is over the 256 KB limit for one message.',
   shortenMessage: 'Shorten or split it, then send it again.',
+  promptAnswerInvalid: "This answer isn't valid.",
   optionRejected: "The agent didn't accept this setting.",
   goalsUnsupported: "This agent doesn't support goals.",
   agentRefused: 'The agent turned this down.',
@@ -115,6 +117,7 @@ export type AgentSessionWriteNoticePart =
   | AgentSessionWriteNoticeSentence
   | { text: string }
   | { expiredAttachmentNames: readonly string[] }
+  | { answerProblem: AgentSessionPromptAnswerProblem }
   | AgentSessionWriteNoticeFailurePart
 
 /** Causes that already say the history can't be read here, so no sentence after them says it

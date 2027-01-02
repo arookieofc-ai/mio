@@ -1,4 +1,8 @@
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
+import {
+  promptAnswerProblemOf,
+  type AgentSessionPromptAnswerProblem
+} from '../../../../shared/agent-session/failures/agent-session-prompt-answer-problem'
 import type { AgentSessionRefusalReason } from '../../../../shared/agent-session/failures/agent-session-refusal-details'
 
 export class AgentSessionAcquisitionRefusal extends Error {
@@ -28,9 +32,12 @@ export class AgentSessionPromptUnavailableError extends Error {
 
 /** Reject before journal commit when a provider reply cannot be constructed. */
 export class AgentSessionPromptAnswerRejectedError extends Error {
-  constructor(message: string) {
-    super(message)
+  readonly answerProblem?: AgentSessionPromptAnswerProblem
+
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined)
     this.name = 'AgentSessionPromptAnswerRejectedError'
+    this.answerProblem = promptAnswerProblemOf(options?.cause)
   }
 }
 

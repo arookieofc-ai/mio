@@ -12,6 +12,7 @@ import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 import type { CodexInstallationProblem } from '../../agent-launch/startup/codex-cli-installation'
 import type { AgentCliInstallationProblem } from '../../agent-launch/catalog/agent-cli-installation-problem'
 import type { AgentSessionExpiredAttachment } from './agent-session-expired-attachments'
+import type { AgentSessionPromptAnswerProblem } from './agent-session-prompt-answer-problem'
 import {
   isAgentSessionWireRefusalCode,
   readAgentSessionRefusalReference,
@@ -78,7 +79,7 @@ export function agentSessionWriteKindForMethod(
   return 'command'
 }
 
-/** Persist only facts stable after reload; never moving fences/revisions/resolutions or provider text. */
+/** Persist only facts stable after reload; never moving fences/revisions/resolutions or unbounded provider prose. */
 type DurableRefusalFacts = {
   agent_session_operation_invalid: {
     rewindReason?: AgentSessionRewindReason
@@ -88,6 +89,7 @@ type DurableRefusalFacts = {
     agentInstallation?: AgentCliInstallationProblem
     codexInstallation?: CodexInstallationProblem
     expiredAttachments?: readonly AgentSessionExpiredAttachment[]
+    answerProblem?: AgentSessionPromptAnswerProblem
   }
   agent_session_operation_unknown: { rewindReason?: AgentSessionRewindReason }
   /** A snapshot from when it was refused. */
@@ -104,7 +106,8 @@ const DURABLE_FACT_KEYS: Partial<Record<AgentSessionWireRefusalCode, readonly st
     'agent',
     'agentInstallation',
     'codexInstallation',
-    'expiredAttachments'
+    'expiredAttachments',
+    'answerProblem'
   ],
   agent_session_operation_unknown: ['rewindReason'],
   agent_session_ownership_unknown: ['ownerVerdict'],

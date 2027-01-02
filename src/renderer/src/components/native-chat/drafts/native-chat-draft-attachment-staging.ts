@@ -35,6 +35,10 @@ export function hasNativeChatStagedFiles(scope: string): boolean {
   return (staged.get(scope)?.paths.size ?? 0) > 0
 }
 
+export function getNativeChatStagedFilePaths(scope: string): string[] {
+  return [...(staged.get(scope)?.paths ?? [])]
+}
+
 export function stageNativeChatDraftFile(scope: string, path: string): void {
   let files = staged.get(scope)
   if (!files) {

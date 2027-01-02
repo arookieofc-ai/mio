@@ -21,11 +21,16 @@ async function launch(): Promise<{ store: Store; service: SettingsFileService }>
   return { store, service }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'mio-settings-file-'))
   testState.dir = join(root, 'profile')
   path = join(root, 'home', 'settings.json')
   mkdirSync(join(root, 'home'))
+  // A new profile writes its Chat start into the file, which these fixtures leave out.
+  const store = createStore()
+  store.updateSettings({ agentDefaultSurface: 'terminal' })
+  await store.flushAsync()
+  await closeTestStores()
 })
 
 afterEach(async () => {

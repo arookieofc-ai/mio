@@ -8,6 +8,9 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 
 type SidebarIntro = GlobalSettings['sidebarSectionsIntro']
 
+// First-run setup recommends Chat; saved profiles and servers keep the Terminal default.
+export const NEW_PROFILE_AGENT_DEFAULT_SURFACE = 'chat' as const
+
 export function nextSidebarSectionsIntro(
   saved: SidebarIntro,
   existingProfile: boolean,

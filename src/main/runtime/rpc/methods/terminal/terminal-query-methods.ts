@@ -14,6 +14,7 @@ import {
   TerminalListParams,
   TerminalRead,
   TerminalReadKittyFile,
+  TerminalPlaceholderImages,
   TerminalRecoverPane,
   TerminalRename,
   TerminalResolveActive,
@@ -205,6 +206,30 @@ export const TERMINAL_QUERY_METHODS = [
     handler: async (params, { runtime }) => ({
       signal: await runtime.sendTerminalSignal(params.terminal, params.signal)
     })
+  }),
+  defineMethod({
+    name: 'terminal.placeholderImages',
+    permission: 'workspace',
+    params: TerminalPlaceholderImages,
+    handler: async (params, { runtime, localDesktop, clientKind, requestId }) => {
+      if (!localDesktop) {
+        throw Object.assign(new Error('Only the local desktop can replay terminal images.'), {
+          code: 'forbidden'
+        })
+      }
+      const commands = await runtime.readPlaceholderImageCommands(
+        params.terminal,
+        params.imageIds,
+        params.screen,
+        params.paintedSeq,
+        params.expectedIncarnationId
+      )
+      const budget = remoteFileContentBudget(clientKind, requestId)
+      if (budget !== undefined && remoteRpcResultExceedsContentBudget({ commands }, budget)) {
+        return { commands: [] }
+      }
+      return { commands }
+    }
   }),
   defineMethod({
     name: 'terminal.readKittyFile',

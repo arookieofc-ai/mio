@@ -1,3 +1,4 @@
+import type { DaemonAdoptedAppVersionMatch } from '../../../shared/telemetry/daemon-adoption-telemetry'
 import {
   bucketDaemonLiveSessionCount,
   type DaemonReplaceReason,
@@ -30,5 +31,13 @@ export function trackDaemonRetired(reason: DaemonRetireReason): void {
     transition: 'retired',
     reason,
     live_session_count_bucket: bucketDaemonLiveSessionCount(null)
+  })
+}
+
+// A prior Windows/Linux Node terminal daemon crashed while no app session was connected.
+export function trackDaemonFoundEnded(appVersionMatch: DaemonAdoptedAppVersionMatch): void {
+  trackQuietly({
+    transition: 'found_ended',
+    app_version_match: appVersionMatch
   })
 }

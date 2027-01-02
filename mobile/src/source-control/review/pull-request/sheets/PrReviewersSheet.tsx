@@ -7,6 +7,11 @@ import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import type { GitHubWorkItemDetails } from '../../../../../../src/shared/github/work-items/work-item-types'
 import { getGitHubPRReviewerRows } from '../../../../../../src/shared/github/pull-requests/pr-reviewer-display'
+import {
+  lowerComposedSearchText,
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../../../src/shared/quick-open/composed-search-text'
 import { useCalmConnectionState } from '../../../../transport/connection/calm-connection-state'
 import {
   classifyConnection,
@@ -121,13 +126,12 @@ export function PrReviewersSheet({
     if (!users) {
       return []
     }
-    const q = query.trim().toLowerCase()
+    const words = toSearchWords(query.trim().replace(/^@/, ''))
     const author = details?.item.author?.toLowerCase()
     return users
       .filter((user) => user.login.toLowerCase() !== author)
-      .filter(
-        (user) =>
-          user.login.toLowerCase().includes(q) || (user.name ?? '').toLowerCase().includes(q)
+      .filter((user) =>
+        matchesSearchWords(lowerComposedSearchText(`${user.login}\n${user.name ?? ''}`), words)
       )
       .slice(0, 20)
   }, [details, users, query])

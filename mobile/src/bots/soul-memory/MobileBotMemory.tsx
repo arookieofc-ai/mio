@@ -28,6 +28,7 @@ import { SettingsEmptyRow, SettingsSection } from '../../settings/settings-scree
 import { radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { useBotDraftBack } from '../use-bot-draft-back'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { MobileBotTextButton } from '../MobileBotTextButton'
 import { botMemoryEdit, botMemoryForget, interpretBotMemoryEdit } from './bot-memory-operations'
@@ -97,6 +98,18 @@ export function MobileBotMemoryEditPage(props: {
   const t = useMobileTranslation()
   const { actions, botId, fact } = props
   const [draft, setDraft] = useState(fact.text)
+  const guard = useBotDraftBack(
+    draft !== fact.text,
+    actions.busy,
+    t('bots.memory.fact', 'Memory'),
+    props.onClose,
+    draft === fact.text ? props.onClose : undefined
+  )
+  const cancel = () => {
+    if (!guard.back()) {
+      props.onClose()
+    }
+  }
   const save = async () => {
     // A fact the bot removed meanwhile is saved as a new one, as on the desktop.
     const now = findBotMemoryFact(props.text, fact)
@@ -113,7 +126,7 @@ export function MobileBotMemoryEditPage(props: {
     <>
       <SheetHeader
         title={t('bots.memory.title', 'Memory')}
-        leading={{ label: t('bots.memory.cancel', 'Cancel'), onPress: props.onClose }}
+        leading={{ label: t('bots.memory.cancel', 'Cancel'), onPress: cancel }}
         trailing={{
           label: t('bots.memory.save', 'Save'),
           onPress: () => void save(),
@@ -130,6 +143,7 @@ export function MobileBotMemoryEditPage(props: {
         editable={!actions.busy}
         style={styles.field}
       />
+      {guard.prompt}
     </>
   )
 }

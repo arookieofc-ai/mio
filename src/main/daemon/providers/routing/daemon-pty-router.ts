@@ -213,6 +213,8 @@ export class DaemonPtyRouter implements IPtyProvider {
   getBufferSnapshot = (id: string, opts?: PtyProviderBufferSnapshotOptions) =>
     getRoutedDaemonBufferSnapshot(this.adapterFor, id, opts)
 
+  getImages = (id: string, paintedSeq?: number) => this.adapterFor(id).getImages(id, paintedSeq)
+
   supportsVisibleProjectionSnapshot = (id: string): boolean =>
     this.adapterFor(id).supportsVisibleProjectionSnapshot()
 

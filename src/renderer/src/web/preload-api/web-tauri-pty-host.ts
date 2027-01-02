@@ -5,13 +5,16 @@ import { callEnvironmentEnvelope } from '../runtime/client/web-runtime-calls'
 export async function callTauriPtyHost<TResult>(
   id: string,
   method: string,
-  params: unknown
+  params: unknown,
+  timeoutMs?: number
 ): Promise<TResult> {
   const environmentId = parseRemoteRuntimePtyId(id)?.environmentId
   if (!environmentId) {
     throw new Error('terminal_owner_unavailable')
   }
   return unwrapRuntimeRpcResult(
-    await callEnvironmentEnvelope<TResult>(environmentId, method, params)
+    timeoutMs === undefined
+      ? await callEnvironmentEnvelope<TResult>(environmentId, method, params)
+      : await callEnvironmentEnvelope<TResult>(environmentId, method, params, timeoutMs)
   )
 }

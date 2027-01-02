@@ -153,19 +153,17 @@ export function dispatchTerminalShortcutAction(
     }
     event.preventDefault()
     event.stopImmediatePropagation()
-    if (expandedPaneIdRef.current !== null) {
-      setExpandedPane(null)
-      restoreExpandedLayout()
-      refreshPaneSizes(true)
-      persistLayoutSnapshot()
-    }
     const activeId = manager.getActivePane()?.id ?? panes[0].id
     const currentIdx = panes.findIndex((pane) => pane.id === activeId)
     if (currentIdx === -1) {
       return
     }
     const dir = action.direction === 'next' ? 1 : -1
-    manager.setActivePane(panes[(currentIdx + dir + panes.length) % panes.length].id, {
+    const target = panes[(currentIdx + dir + panes.length) % panes.length]
+    if (expandedPaneIdRef.current !== null && expandedPaneIdRef.current !== target.id) {
+      toggleExpandPane(target.id, { focus: false })
+    }
+    manager.setActivePane(target.id, {
       focus: true,
       interaction: 'user'
     })

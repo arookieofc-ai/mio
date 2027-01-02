@@ -229,6 +229,7 @@ export type RuntimePtyController = {
     ptyId: string,
     opts?: PtyProviderBufferSnapshotOptions
   ): Promise<PtyProviderBufferSnapshot | null>
+  readProviderImages?(ptyId: string, paintedSeq?: number): Promise<unknown>
   supportsVisibleProjectionSnapshot?(ptyId: string): boolean
   canProvideAuthoritativeBufferSnapshot?(ptyId: string): boolean
   // Probe renderer authority before hydration (docs/mobile-prefer-renderer-scrollback.md).

@@ -1,13 +1,8 @@
-import React, { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useLatestRefEffectAlways } from '@/hooks/useLatestRef'
 import { ArrowUpRight, ChevronLeft, ChevronRight, KeyRound, Monitor } from 'lucide-react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store'
-import { resolveNativeChatFontSizes } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
-import { cn } from '@/lib/class-names'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { isRowActivationKey } from '@/lib/list-interaction/list-row-interaction'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -15,7 +10,9 @@ import type { Automation } from '../../../../../shared/automations/automation-de
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { automationRunEventSourceKey } from '../../../../../shared/automations/automation-run-row-words'
 import { sayAutomationRun } from '../../native-chat/automation-run/automation-run-wording'
-import { getAgentLabel } from '../authoring/automation-draft-model'
+import { automationAgentLabel } from '../authoring/automation-bot-runs-in-chat'
+import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { useHostAgentCatalogRevision } from '@/runtime/native-chat/agent-catalogs/use-host-structured-agent'
 import { getAutomationRunContent } from './automation-run-content'
 import { automationRunErrorText } from './automation-run-error-copy'
 import { useFullAutomationRun } from './use-full-automation-run'
@@ -23,13 +20,13 @@ import { pendingAutomationSetupReview } from '../authoring/automation-setup-revi
 import type { SetupTrustMismatch } from '../../../../../shared/worktree/create-types'
 import type { SelectedAutomationRunHistoryOutcome } from './use-selected-automation-run-history'
 import {
-  AUTOMATION_EDITOR_SECTION_LABEL_CLASS,
   AutomationRunErrorNotice,
   AutomationRunProviderDetails,
   AutomationRunSetupSkippedNotice,
   formatAutomationDateTime,
   formatAutomationDateTimeWithRelative
 } from '../automation-page-parts'
+import { AutomationRunOutputSection } from './AutomationRunOutputSection'
 import { AutomationRunStatusLabel } from './AutomationRunStatusDot'
 import { PipelineRunPanel } from './PipelineRunPanel'
 import { AutomationRunCostBreakdown } from './AutomationRunCostBreakdown'
@@ -53,6 +50,7 @@ export function AutomationRunDetailsPage({
   history,
   relativeNow,
   hostLabel,
+  executionHostId,
   workspaceName,
   workspaceActionLabel,
   canRerun,
@@ -72,6 +70,7 @@ export function AutomationRunDetailsPage({
   history: SelectedAutomationRunHistoryOutcome
   relativeNow: number
   hostLabel: string
+  executionHostId?: string
   workspaceName: string | null
   workspaceActionLabel: string | null
   canRerun: boolean
@@ -85,25 +84,7 @@ export function AutomationRunDetailsPage({
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const { nativeChatAppearance, terminalFontSize } = useAppStore(
-    useShallow((state) => ({
-      nativeChatAppearance: state.settings?.nativeChatAppearance,
-      terminalFontSize: state.settings?.nativeChatAppearance?.matchTerminalInterface
-        ? state.settings.terminalFontSize
-        : undefined
-    }))
-  )
-  const outputTextStyle = useMemo<CSSProperties & Record<`--${string}`, string>>(() => {
-    const { fontSize, codeFontSize } = resolveNativeChatFontSizes({
-      nativeChatAppearance,
-      terminalFontSize
-    })
-    return {
-      '--text-sm': `${fontSize}px`,
-      '--text-chat-code': `${codeFontSize}px`,
-      '--chat-inline-code-ratio': `${codeFontSize / fontSize}em`
-    }
-  }, [nativeChatAppearance, terminalFontSize])
+  useHostAgentCatalogRevision(executionHostId)
   const full = useFullAutomationRun(listedRun, history)
   const run = full.run
   const failed = run.status === 'dispatch_failed'
@@ -111,7 +92,13 @@ export function AutomationRunDetailsPage({
   const startedAt = getAutomationRunLaunchedAt(run)
   const startedLate =
     startedAt !== null && Math.abs(startedAt - run.scheduledFor) >= RUN_START_DRIFT_LABEL_MS
-  const agentLabel = automation ? getAgentLabel(automation.agentId) : undefined
+  // Why: editing the automation's agent must not relabel runs that already recorded theirs.
+  const recordedProvider = run.usage?.provider
+  const agentLabel = automation
+    ? !automation.bot && recordedProvider
+      ? getAgentLabel(recordedProvider)
+      : automationAgentLabel(automation)
+    : undefined
   const savedError = automationRunErrorText(run, agentLabel)
   const errorText =
     run.status === 'dispatch_failed' &&
@@ -374,39 +361,7 @@ export function AutomationRunDetailsPage({
           />
         ) : null}
 
-        <section className="min-w-0 rounded-lg border border-border/60">
-          <h3
-            className={cn(
-              'border-b border-border/60 px-4 py-2.5 text-muted-foreground',
-              AUTOMATION_EDITOR_SECTION_LABEL_CLASS
-            )}
-          >
-            {t('auto.components.automations.runIdentity.output', 'Output')}
-          </h3>
-          <div className="px-4 py-3">
-            {full.failed ? (
-              <div
-                role="alert"
-                className="mb-3 flex items-center gap-2 text-sm text-muted-foreground"
-              >
-                {t(
-                  'auto.components.automations.AutomationsPage.fullOutputUnavailable',
-                  "Couldn't load the full output."
-                )}
-                <Button type="button" variant="outline" size="xs" onClick={full.retry}>
-                  {t('auto.components.automations.AutomationsPage.retryFullOutput', 'Retry')}
-                </Button>
-              </div>
-            ) : null}
-            <CommentMarkdown
-              variant="document"
-              content={content}
-              singleTildeStrikethrough={false}
-              style={outputTextStyle}
-              className="text-sm leading-relaxed text-foreground [&_h1]:text-[1.2857em] [&_h2]:text-[1.1429em] [&_h3]:text-[1.0714em] [&_table]:text-[0.9286em] [&_:not(pre)>code]:text-[length:var(--chat-inline-code-ratio)] [&_pre]:text-[length:var(--text-chat-code)] [&_pre_code]:text-[length:inherit]"
-            />
-          </div>
-        </section>
+        <AutomationRunOutputSection content={content} failed={full.failed} onRetry={full.retry} />
       </div>
     </AutomationsPageFrame>
   )

@@ -48,6 +48,7 @@ import type {
   NewerDaemonReopenResult
 } from '../../../terminal/daemon/newer-daemon-hold'
 import type { SessionOptionValue } from '../../../native-chat/input/native-chat-session-options'
+import type { TerminalBufferKind } from '../../../terminal/predictive-echo/contracts'
 
 export type PtyApi = {
   spawn: (opts: {
@@ -201,6 +202,14 @@ export type PtyApi = {
     id: string,
     opts?: { scrollbackRows?: number }
   ) => Promise<MainTerminalBufferSnapshot | null>
+  /** Commands that give one screen of a rebuilt view the Kitty images its placeholder cells name. */
+  getPlaceholderImages?: (
+    id: string,
+    imageIds: number[],
+    screen: TerminalBufferKind,
+    paintedSeq?: number,
+    expectedIncarnationId?: string
+  ) => Promise<string[]>
   getRendererDeliveryDebugSnapshot: () => Promise<PtyRendererDeliveryDebugSnapshot>
   resetRendererDeliveryDebug: () => Promise<void>
   onData: (

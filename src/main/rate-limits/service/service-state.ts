@@ -109,6 +109,7 @@ export abstract class RateLimitServiceState {
   protected lastClaudeCheckCompletedAt: number | null = null
   // Capture account attribution once per cycle instead of rerunning auth preparation on every post.
   protected lastClaudeAuthSnapshot: {
+    readingAccount?: NonNullable<ProviderRateLimits['usageMetadata']>['readingAccount']
     configDir: string | null
     home: string | undefined
     provenance: string

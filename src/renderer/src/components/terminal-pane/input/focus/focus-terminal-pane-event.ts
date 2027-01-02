@@ -51,11 +51,16 @@ export function handleFocusTerminalPaneDetail(
     }
     return
   }
-  const expandedPaneId =
-    detail.collapseExpandedPane && expandedLeafId && expandedLeafId !== detail.leafId
-      ? manager.getNumericIdForLeaf(expandedLeafId)
-      : null
-  if (expandedPaneId !== null) {
+  const expandedPaneId = expandedLeafId ? manager.getNumericIdForLeaf(expandedLeafId) : null
+  if (detail.expandPane) {
+    if (expandedPaneId !== resolution.numericPaneId) {
+      toggleExpandPane?.(resolution.numericPaneId)
+    }
+  } else if (
+    detail.collapseExpandedPane &&
+    expandedPaneId !== null &&
+    expandedPaneId !== resolution.numericPaneId
+  ) {
     // Toggling the expanded pane collapses it, as moving to another pane does.
     toggleExpandPane?.(expandedPaneId)
   }

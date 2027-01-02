@@ -1,4 +1,5 @@
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
+import { rateLimitSpentUntil } from '../agent-usage/rate-limits/rate-limit-spent-windows'
 
 export type AutomaticAccountCandidateStatus =
   | 'ready'
@@ -53,7 +54,12 @@ function windows(rateLimits: ProviderRateLimits | null) {
 
 function usageKnown(candidate: AutomaticAccountCandidate, now: number): boolean {
   const rateLimits = candidate.rateLimits
-  if (!rateLimits || rateLimits.status !== 'ok' || rateLimits.updatedAt <= 0) {
+  if (
+    !rateLimits ||
+    rateLimits.usageMetadata?.hydrated ||
+    rateLimits.status !== 'ok' ||
+    rateLimits.updatedAt <= 0
+  ) {
     return false
   }
   return now - rateLimits.updatedAt <= USAGE_FRESHNESS_MS
@@ -102,7 +108,12 @@ function decision(
       nextResetAt: metrics.nextResetAt
     }
   }
-  if (known && metrics.exhausted) {
+  const retainedUntil =
+    candidate.rateLimits?.provider === 'claude' &&
+    candidate.rateLimits.usageMetadata?.readingAccount?.accountId === candidate.accountId
+      ? rateLimitSpentUntil(candidate.rateLimits)
+      : undefined
+  if ((known && metrics.exhausted) || (retainedUntil != null && retainedUntil > now)) {
     return {
       accountId: candidate.accountId,
       eligible: false,

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import type { PtyProviderBufferSnapshot } from '../../../providers/pty/provider-contract'
 import type {
   HeadlessSeedMetadata,
@@ -14,6 +15,7 @@ import {
 } from './tail/terminal-tail-restore-seed'
 
 import { hookLeadTurnState } from '../../../../shared/agent-status/lifecycle/hook-lead-turn-state'
+import { parseSavedKittyImages } from '../../../daemon/emulation/kitty-image-screens'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 import { restoreFromReattachedReadyScreen } from '../wait/reattached-ready-screen'
 import {
@@ -214,11 +216,35 @@ export abstract class MioRuntimeWithSerializeMainTerminalBuffer extends MioRunti
           alternateScreen: state.emulator.isAlternateScreen
         })
         this.providerSnapshotPreferredPtys.delete(ptyId)
+        if (metadata.providerSeq !== undefined) {
+          await this.seedHeadlessTerminalImages(ptyId, state, metadata.providerSeq)
+        }
       })
       .catch(() => {
         // Seeding is best-effort; live data will continue to populate the
         // emulator even if the snapshot replay fails.
       })
+    state.imagesSeeded = state.writeChain
+  }
+
+  protected async seedHeadlessTerminalImages(
+    ptyId: string,
+    state: RuntimeHeadlessTerminal,
+    paintedSeq: number
+  ): Promise<void> {
+    const reading = this.ptyController?.readProviderImages?.(ptyId, paintedSeq)
+    if (!reading) {
+      return
+    }
+    const waiting = new AbortController()
+    const saved = await Promise.race([
+      reading,
+      delay(1000, [], { ref: false, signal: waiting.signal })
+    ]).finally(() => waiting.abort())
+    if (this.headlessTerminals.get(ptyId) === state) {
+      state.emulator.placeholderImages.restore(parseSavedKittyImages(saved))
+      state.emulator.placeholderImages.markSnapshot(state.outputSequence)
+    }
   }
 
   /** A surviving process main never saw live still has its agent's last own report, which the hook

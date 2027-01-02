@@ -8,6 +8,11 @@ import { botMcpAppLine } from '../../../src/shared/bots/bot-app-lines'
 import { botMcpAppUrl } from '../../../src/shared/bots/bot-mcp-apps'
 import { groupedBy } from '../../../src/shared/collections/grouped-by'
 import {
+  lowerComposedSearchText,
+  matchesSearchWords,
+  toSearchWords
+} from '../../../src/shared/quick-open/composed-search-text'
+import {
   MCP_SERVER_CATALOG,
   MCP_SERVER_CATALOG_CATEGORIES,
   type McpServerCatalogCategory,
@@ -74,15 +79,14 @@ export function MobileMcpAddSheet(props: {
   }
   const onHost = (entry: McpServerCatalogEntry) =>
     props.servers.find((server) => mcpCatalogEntryOf(server)?.id === entry.id)
-  const needle = query.trim().toLocaleLowerCase()
+  const words = toSearchWords(query)
   const byCategory = groupedBy(MCP_SERVER_CATALOG, (entry) => entry.category)
   const categories = MCP_SERVER_CATALOG_CATEGORIES.filter((category) => byCategory.has(category))
   const ordered = categories.flatMap((category) => byCategory.get(category) ?? [])
   const shown = ordered.filter(
     (entry) =>
       (filter === null || entry.category === filter) &&
-      (needle === '' ||
-        `${entry.name} ${botMcpAppLine(entry, t)}`.toLocaleLowerCase().includes(needle))
+      matchesSearchWords(lowerComposedSearchText(`${entry.name} ${botMcpAppLine(entry, t)}`), words)
   )
 
   useSheetPageFooter(

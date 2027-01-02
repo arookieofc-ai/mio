@@ -224,4 +224,80 @@ describe('existing-profile default cohorts', () => {
     fresh.updateSettings({ floatingWorkspaceInSettings: true })
     expect(fresh.getSettings().floatingWorkspaceInSettings).toBe(false)
   })
+
+  it('starts new desktop profiles in Chat while preserving existing, server, offline, and creator defaults', async () => {
+    const fresh = createStore()
+    expect(fresh.getSettings().agentDefaultSurface).toBe('chat')
+    await fresh.flushAsync()
+    await closeTestStores()
+    const reopened = createStore()
+    expect(reopened.getSettings().agentDefaultSurface).toBe('chat')
+    reopened.updateSettings({ agentDefaultSurface: 'terminal' })
+    await reopened.flushAsync()
+    await closeTestStores()
+    expect(createStore().getSettings().agentDefaultSurface).toBe('terminal')
+    await closeTestStores()
+
+    writeDataFile(legacyProfile({ theme: 'dark' }))
+    expect(createStore().getSettings().agentDefaultSurface).toBe('terminal')
+    await closeTestStores()
+
+    writeDataFile({
+      settings: {
+        telemetry: {
+          optedIn: true,
+          existedBeforeTelemetryRelease: true,
+          installId: 'install-1'
+        }
+      }
+    })
+    expect(createStore().getSettings().agentDefaultSurface).toBe('chat')
+    await closeTestStores()
+
+    const initialDir = testState.dir
+    const serverDir = mkdtempSync(join(tmpdir(), 'mio-server-cohort-'))
+    try {
+      testState.dir = serverDir
+      expect(createStore({ serverProfile: true }).getSettings().agentDefaultSurface).toBe(
+        'terminal'
+      )
+      await closeTestStores()
+    } finally {
+      testState.dir = initialDir
+      rmSync(serverDir, { recursive: true, force: true })
+    }
+
+    initializeNewMioProfileState('fresh-chat', undefined, testState.dir)
+    expect(
+      readPersistedState(getMioProfileDataFile('fresh-chat', testState.dir), 'fresh-chat').settings
+        .agentDefaultSurface
+    ).toBe('chat')
+    initializeNewMioProfileState('inherited-terminal', undefined, testState.dir, {
+      agentDefaultSurface: 'terminal'
+    })
+    expect(
+      readPersistedState(
+        getMioProfileDataFile('inherited-terminal', testState.dir),
+        'inherited-terminal'
+      ).settings.agentDefaultSurface
+    ).toBe('terminal')
+
+    const offlineDir = mkdtempSync(join(tmpdir(), 'mio-offline-cohort-'))
+    try {
+      testState.dir = offlineDir
+      updateAgentHookSettingsFromProfileState(
+        {
+          dataFile: dataFile(),
+          databaseFile: profileStateDatabaseFile(offlineDir),
+          profileId: 'persistence-test'
+        },
+        true
+      )
+      expect(createStore().getSettings().agentDefaultSurface).toBe('terminal')
+      await closeTestStores()
+    } finally {
+      testState.dir = initialDir
+      rmSync(offlineDir, { recursive: true, force: true })
+    }
+  })
 })

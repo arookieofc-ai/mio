@@ -24,7 +24,7 @@ export const AGENT_CONVERSATION_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'id'],
     positionalArgs: ['id'],
     notes: [
-      '<id> is the `mio_session_id:` ID from `mio agent list` or Copy Mio Session ID.',
+      '<id> is the `mio_session_id:` ID from `mio agent list` or Copy ID > Mio Session ID in its right-click menu.',
       'An agent resumed in two panes shows both; one that is closed shows none. A listed sleeping terminal agent shows its last state and where it wakes when its workspace is reopened.'
     ],
     examples: ['mio agent show mio_session_id:3540ecf3-47c3-4876-b825-81bf5d6b3595 --json']

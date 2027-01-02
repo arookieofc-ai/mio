@@ -28,6 +28,8 @@ export function AgentPickerRefreshModelsButton({
     !ownerKey ||
     !entry.surfaces.length ||
     entry.catalogRead === 'unsupported' ||
+    // Its list renews by itself whenever the picker opens on an old one.
+    entry.agent === 'grok' ||
     !keepsRicherAgentModelListing(entry.agent)
   ) {
     return null

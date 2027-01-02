@@ -22,7 +22,7 @@ import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/wo
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import { runHook, getEffectiveHooks } from '../../../workspace-hooks/hooks'
 import { findExistingWorktreeSymlinkPaths } from '../../../git/worktrees/content-paths/worktree-symlink-detection'
-import { removeWorktreeLinkedPaths } from '../../../ipc/worktrees/linked-paths/worktree-symlinks'
+import { prepareWorktreeRemoval } from './runtime-worktree-removal-preparation'
 import { cleanupRemovedWorktreePushTarget } from './runtime-worktree-push-target-cleanup'
 export { cleanupRemovedWorktreePushTarget } from './runtime-worktree-push-target-cleanup'
 import {
@@ -237,21 +237,13 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
 
   const background = removesInBackground(canonicalPath, localOptions)
   const prepare = async (): Promise<RemoveWorktreeResult> => {
-    const gate = await args.acquireWatcherRemoval(canonicalPath)
-    let accepted = false
-    try {
-      await args.stopPtys()
-      await checkoutGuard.verify()
-      await args.beforeCheckoutDelete?.(refreshed)
-      if (!markerMissing && linkedPaths.length > 0) {
-        await removeWorktreeLinkedPaths(canonicalPath, linkedPaths)
-      }
-      accepted = true
-    } finally {
-      if (!accepted) {
-        await gate.finish(false)
-      }
-    }
+    const gate = await prepareWorktreeRemoval(
+      args,
+      refreshed,
+      canonicalPath,
+      checkoutGuard,
+      markerMissing ? [] : linkedPaths
+    )
     const runFinish = (stopSignal?: AbortSignal) =>
       finishRuntimeLocalWorktreeRemoval(
         args,

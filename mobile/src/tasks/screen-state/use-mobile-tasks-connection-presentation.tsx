@@ -4,10 +4,7 @@ import type { TaskWorkspacesModel } from '../task-workspaces/use-task-workspaces
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useThemedStyles } from '../../theme/themed-styles'
-import {
-  composerInputStylesSheet,
-  groupFieldStylesSheet
-} from '../../components/composer-input/composer-input-styles'
+import { groupFieldStylesSheet } from '../../components/composer-input/composer-input-styles'
 import { stylesSheet } from '../mobile-tasks-legacy-styles'
 import { classifyConnection } from '../../transport/connection/connection-health'
 import { taskProject } from '../repositories/mobile-tasks-repository-presentation'
@@ -136,7 +133,6 @@ export function useMobileTasksConnectionPresentation(model: TaskWorkspacesModel)
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
-  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const groupFieldStyles = useThemedStyles(groupFieldStylesSheet)
   const {
     appliedGithubProjectSearch,
@@ -311,7 +307,6 @@ export function useMobileTasksConnectionPresentation(model: TaskWorkspacesModel)
   return {
     ...model,
     colors,
-    composerInputStyles,
     groupFieldStyles,
     styles,
     t,

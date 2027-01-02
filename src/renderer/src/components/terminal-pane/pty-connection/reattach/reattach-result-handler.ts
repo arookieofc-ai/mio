@@ -300,14 +300,13 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
       reattachPayloadApplied: !shouldApplyStructuralPayload,
       skippedAltFrameCaptureCols: null
     }
-    const { applyReattachPayload, fitAfterReattachRestore } = createReattachPayloadHandlers(
-      session,
-      reattachPayload
-    )
+    const { applyReattachPayload, fitAfterReattachRestore, restoreImagesAfterPresent } =
+      createReattachPayloadHandlers(session, reattachPayload)
     if (shouldApplyStructuralPayload) {
       await session.structuralReplayCoordinator.run(applyReattachPayload, {
         shouldRestore: isCurrentReattachPayload,
-        afterRestore: fitAfterReattachRestore
+        afterRestore: fitAfterReattachRestore,
+        afterPresent: restoreImagesAfterPresent
       })
     } else {
       await applyReattachPayload()

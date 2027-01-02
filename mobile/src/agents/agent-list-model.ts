@@ -1,5 +1,5 @@
 import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
-import { toComposedSearchQuery } from '../../../src/shared/quick-open/composed-search-text'
+import { toSearchWords } from '../../../src/shared/quick-open/composed-search-text'
 import { agentListEntryMatches } from './agent-list-row-text'
 import {
   agentStatusGroup,
@@ -123,7 +123,7 @@ export function buildAgentList(
   const anyLive = hosts.some((host) => host.live)
   // Paired isn't enough: with one computer's agents listed, its name on every row says nothing.
   const nameDesktop = hosts.filter((host) => host.roots.length > 0).length > 1
-  const query = toComposedSearchQuery(options.query.trim())
+  const words = toSearchWords(options.query)
 
   // Unread is the desktop's verdict, or a relayed host's own. Rows with neither stay: hiding them
   // would claim they were read. A coordinator stays for its unread worker.
@@ -135,10 +135,10 @@ export function buildAgentList(
     row.workers.some(isUnread)
   // `flat`: each agent under its own status, as desktop's Status grouping lists them.
   const topLevel = (host: HostAgents, flat = false): AgentListRow[] => {
-    if (query.lower) {
+    if (words.length > 0) {
       // A match is shown on its own; its coordinator may not match.
       return everyRow(host.roots)
-        .filter((row) => agentListEntryMatches(row.entry, query))
+        .filter((row) => agentListEntryMatches(row.entry, words))
         .map(asTopLevel)
         .filter(shown)
     }
@@ -175,7 +175,7 @@ export function buildAgentList(
   })
 
   // Search is one flat list in row order whatever the grouping; last-seen rows rank as idle, so sort last.
-  if (query.lower) {
+  if (words.length > 0) {
     const rows = hosts.flatMap((host) => topLevel(host))
     return {
       sections:

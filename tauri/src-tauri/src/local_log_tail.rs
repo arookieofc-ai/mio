@@ -45,6 +45,7 @@ pub struct LocalLogTailWatchArgs {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalLogSnapshot {
+    pub content_byte_length: usize,
     pub content: String,
     pub is_binary: bool,
     pub file_identity: String,
@@ -278,11 +279,14 @@ pub fn mio_read_local_log_snapshot(path: String) -> Result<LocalLogSnapshot, Str
     file.read_to_end(&mut bytes)
         .map_err(|error| error.to_string())?;
     let is_binary = bytes.contains(&0);
+    // Resume at the last complete record, even if the snapshot ends mid-codepoint.
+    let content_byte_length = bytes.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
     Ok(LocalLogSnapshot {
+        content_byte_length,
         content: if is_binary {
             String::new()
         } else {
-            String::from_utf8_lossy(&bytes).into_owned()
+            String::from_utf8_lossy(&bytes[..content_byte_length]).into_owned()
         },
         is_binary,
         file_identity: file_identity(&metadata, Some(&file)),

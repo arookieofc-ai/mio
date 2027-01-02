@@ -14,6 +14,7 @@ import type {
   TerminalVisibleProjectionSnapshot
 } from '../protocol/terminal-snapshot'
 import type { TerminalOwner } from '../../../shared/terminal/pty/lifecycle/terminal-owner'
+import type { SavedKittyImage } from '../emulation/kitty-image-screens'
 import type { SubprocessHandle } from './session-subprocess-handle'
 import { nudgePowerShellPromptRepaint } from './session-powershell-prompt-repaint'
 
@@ -165,11 +166,16 @@ export class SessionOutputPlane {
       return null
     }
     const terminalOwner = this.readTerminalOwner?.()
+    this.emulator.placeholderImages.markSnapshot(this._outputSequence)
     return {
       ...this.emulator.getSnapshot(opts),
       ...(terminalOwner ? { terminalOwner } : {}),
       outputSequence: this._outputSequence
     }
+  }
+
+  getImages(paintedSeq?: number): SavedKittyImage[] {
+    return this.disposed ? [] : this.emulator.placeholderImages.save(paintedSeq)
   }
 
   getVisibleProjection(): TerminalVisibleProjectionSnapshot | null {

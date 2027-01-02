@@ -4,7 +4,8 @@ import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentat
 import { withoutNativeChatVisualDirectiveLines } from '../../../src/shared/native-chat/visuals/native-chat-visual-directive'
 import {
   type ComposedSearchQuery,
-  includesComposedSearchText
+  lowerComposedSearchText,
+  matchesSearchWords
 } from '../../../src/shared/quick-open/composed-search-text'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { HomeAgentEntry } from '../worktree/catalog/home-worktree-info'
@@ -60,9 +61,12 @@ export function agentListPreview(
 }
 
 /** Search covers what the row shows plus the prompt. */
-export function agentListEntryMatches(entry: HomeAgentEntry, query: ComposedSearchQuery): boolean {
+export function agentListEntryMatches(
+  entry: HomeAgentEntry,
+  words: readonly ComposedSearchQuery[]
+): boolean {
   const { agent } = entry
-  return [
+  const text = [
     agentListTitle(agent),
     agent.activity?.listed === true ? agent.activity.title : null,
     entry.workspaceName,
@@ -71,5 +75,8 @@ export function agentListEntryMatches(entry: HomeAgentEntry, query: ComposedSear
     formatAgentTypeLabel(agent.agentType),
     agent.prompt,
     agent.lastAssistantMessage
-  ].some((field) => field != null && includesComposedSearchText(field.toLowerCase(), query))
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return matchesSearchWords(lowerComposedSearchText(text), words)
 }

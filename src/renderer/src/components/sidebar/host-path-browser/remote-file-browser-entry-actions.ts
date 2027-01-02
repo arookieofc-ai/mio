@@ -1,6 +1,10 @@
 import { translate } from '@/i18n/i18n'
 import { shouldHandleTextControlPaste as isRemoteFileBrowserPathResolveTextTooLarge } from '@/lib/text-input/paste/text-control-paste'
 import { isClipboardTextByteLengthOverLimit } from '../../../../../shared/clipboard/clipboard-text'
+import {
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../../shared/quick-open/composed-search-text'
 import type { FilesystemPathFlavor } from '../../../../../shared/file-access/filesystem-path-flavor'
 import {
   driveRootOf,
@@ -27,12 +31,8 @@ export function filterEntries(entries: DirEntry[], filter: string): DirEntry[] {
   if (isRemoteFileBrowserFilterQueryTooLarge(filter)) {
     return []
   }
-  const trimmedFilter = filter.trim()
-  if (!trimmedFilter) {
-    return entries
-  }
-  const q = trimmedFilter.toLowerCase()
-  return entries.filter((e) => e.name.toLowerCase().includes(q))
+  const words = toSearchWords(filter)
+  return entries.filter((e) => matchesSearchWords(e.name.toLowerCase(), words))
 }
 
 // Enter prefers a unique folder; otherwise a unique file shows a hint, and ambiguous matches do nothing.
@@ -264,4 +264,8 @@ export function resolveSegmentStep(
       { value0: segment, value1: basePath }
     )
   }
+}
+
+export function withTrailingSpaceKept(path: string): string {
+  return /\s$/.test(path) ? `${path}/` : path
 }

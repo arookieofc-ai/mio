@@ -6,7 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuShortcut
 } from '@/components/ui/context-menu'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, MoveRight } from 'lucide-react'
 import type { TabSplitDirection } from '../../../store/slices/tabs/tabs-slice-contract'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -63,30 +63,38 @@ export function TabWorkspaceLayoutMenuSection({
       {leadingSeparator ? <ContextMenuSeparator /> : null}
       <ContextMenuSub>
         <ContextMenuSubTrigger className="[&>svg:last-child]:size-3.5">
-          <Columns2 className="size-3.5 shrink-0" />
-          {t(
-            'auto.components.tab.bar.TabWorkspaceLayoutMenuSection.moveToPaneColumn',
-            'Move Tab to Split'
-          )}
+          <MoveRight className="size-3.5 shrink-0" />
+          {t('tabMove.moveTo', 'Move to…')}
         </ContextMenuSubTrigger>
         <ContextMenuSubContent
           animation="none"
           className="max-w-[calc(100vw-1rem)] whitespace-nowrap"
         >
-          {PANE_COLUMN_DIRECTIONS.map((direction) => (
-            <ContextMenuItem
-              key={direction}
-              onSelect={() => {
-                moveTabToNewPaneColumn({ unifiedTabId, groupId, direction })
-              }}
+          <ContextMenuSub>
+            <ContextMenuSubTrigger className="[&>svg:last-child]:size-3.5">
+              <Columns2 className="size-3.5 shrink-0" />
+              {t('auto.components.tab.bar.TabWorkspaceLayoutMenuSection.moveToPaneColumn', 'Split')}
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent
+              animation="none"
+              className="max-w-[calc(100vw-1rem)] whitespace-nowrap"
             >
-              {paneColumnDirectionIcon(direction)}
-              {paneColumnDirectionLabel(direction, t)}
-              {shortcutLabels?.[direction] ? (
-                <ContextMenuShortcut>{shortcutLabels[direction]}</ContextMenuShortcut>
-              ) : null}
-            </ContextMenuItem>
-          ))}
+              {PANE_COLUMN_DIRECTIONS.map((direction) => (
+                <ContextMenuItem
+                  key={direction}
+                  onSelect={() => {
+                    moveTabToNewPaneColumn({ unifiedTabId, groupId, direction })
+                  }}
+                >
+                  {paneColumnDirectionIcon(direction)}
+                  {paneColumnDirectionLabel(direction, t)}
+                  {shortcutLabels?.[direction] ? (
+                    <ContextMenuShortcut>{shortcutLabels[direction]}</ContextMenuShortcut>
+                  ) : null}
+                </ContextMenuItem>
+              ))}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
         </ContextMenuSubContent>
       </ContextMenuSub>
       {trailingSeparator ? <ContextMenuSeparator /> : null}

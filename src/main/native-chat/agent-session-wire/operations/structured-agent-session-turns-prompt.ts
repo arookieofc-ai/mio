@@ -113,7 +113,7 @@ export async function performPrompt(
   const choice = readPromptChoice(prompt, input)
   if (!choice) {
     return invalid(
-      'optionRejected',
+      'promptAnswerInvalid',
       input.optionId !== undefined
         ? `Option ${input.optionId} is not offered by item ${input.itemId}.`
         : `The answers do not match the questions on item ${input.itemId}.`
@@ -162,7 +162,17 @@ export async function performPrompt(
       return invalid('promptGone', error.message)
     }
     if (!committed.item && error instanceof AgentSessionPromptAnswerRejectedError) {
-      return invalid('optionRejected', error.message)
+      return {
+        ok: false,
+        refusal: refuse(
+          'agent_session_operation_invalid',
+          {
+            reason: 'promptAnswerInvalid',
+            ...(error.answerProblem ? { answerProblem: error.answerProblem } : {})
+          },
+          error.message
+        )
+      }
     }
     if (!committed.item) {
       throw error

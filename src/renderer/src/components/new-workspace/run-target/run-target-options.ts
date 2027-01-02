@@ -1,9 +1,8 @@
 import type { MioHooks } from '../../../../../shared/workspace-setup/mio-yaml-hook-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery,
-  type ComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../shared/quick-open/composed-search-text'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -63,21 +62,19 @@ export function getRecipeDetail(recipe: EphemeralVmRecipeOption, t?: Translate):
   return `${getRecipeCommandDisplay(recipe.create)} · ${getRecipeDestroyLabel(recipe, t)}`
 }
 
-function matches(haystack: string, query: ComposedSearchQuery): boolean {
-  return includesComposedSearchText(haystack.toLowerCase(), query)
-}
-
 /** Show ready hosts first; bound and rank unready hosts, which may include every configured SSH host. */
 function buildHostRows(
   hostOptions: readonly RunTargetHostOption[],
   query: string
 ): { rows: RunTargetRowModel[]; hiddenHostCount: number } {
-  const searchQuery = toComposedSearchQuery(query)
+  const searchWords = toSearchWords(query)
   const hostMatches = (option: RunTargetHostOption): boolean =>
-    query === '' ||
-    matches(option.label, searchQuery) ||
-    matches(option.detail, searchQuery) ||
-    matches(option.searchText ?? option.description ?? '', searchQuery)
+    matchesSearchWords(
+      [option.label, option.detail, option.searchText ?? option.description ?? '']
+        .join('\n')
+        .toLowerCase(),
+      searchWords
+    )
 
   const isReadyGroup = (option: RunTargetHostOption): boolean =>
     option.group ? option.group === 'ready' : option.available
@@ -105,13 +102,12 @@ function matchRecipes(
   query: string,
   t?: Translate
 ): EphemeralVmRecipeOption[] {
-  const searchQuery = toComposedSearchQuery(query)
-  return recipes.filter(
-    (recipe) =>
-      query === '' ||
-      matches(recipe.name, searchQuery) ||
-      matches(getEphemeralVmLabel(t), searchQuery) ||
-      matches(recipe.description ?? '', searchQuery)
+  const searchWords = toSearchWords(query)
+  return recipes.filter((recipe) =>
+    matchesSearchWords(
+      [recipe.name, getEphemeralVmLabel(t), recipe.description ?? ''].join('\n').toLowerCase(),
+      searchWords
+    )
   )
 }
 

@@ -6,13 +6,11 @@ import { dispatchTerminalSideEffectBatch } from '@/components/terminal-pane/pty-
 import { emitPairedBotsChanged, emitPairedBotsStreamCameBack } from '@/lib/bot-host-listing'
 import { readBotChangeScopeWithItems } from '../../../../../shared/bots/bot-change-scope'
 import { emitRuntimeClientWindowEvent } from './runtime-client-window-events'
+import { cancelDesktopReveal } from '../terminal/terminal-pane-reveal-ipc-bridge'
 import { applyHostWorkspaceRowEvent } from '../workspace-catalog/worktree-metadata-set-events'
 import { applyNativeChatLaunchDraftResolved } from '@/runtime/native-chat/launch-drafts/native-chat-launch-draft-runtime-resolution'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
-import {
-  refreshRuntimeEnvironmentCatalog,
-  setRuntimeEnvironmentCatalogSource
-} from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
+import { registerRuntimeCatalogChanges } from './runtime-client-catalog-changes'
 import {
   applyRuntimeEnvironmentSshStateChanged,
   hydrateRuntimeEnvironmentSshState
@@ -209,21 +207,7 @@ export function registerRuntimeClientIpcBridge(
       })
   }
 
-  setRuntimeEnvironmentCatalogSource({
-    list: () => window.api.runtimeEnvironments.list(),
-    publish: (environments) => useAppStore.getState().setRuntimeEnvironments(environments)
-  })
-  unsubs.push(() => setRuntimeEnvironmentCatalogSource(null))
-  // `mio environment add/rm` edits the registry without any renderer request (#25251).
-  const stopCatalogChanged = window.api.runtimeEnvironments?.onCatalogChanged?.(() => {
-    // A newly added host has no status, so it is never subscribed until probed (#55586).
-    void refreshRuntimeEnvironmentCatalog().then(
-      () => stopped || useAppStore.getState().probeUnprobedRuntimeEnvironments()
-    )
-  })
-  if (stopCatalogChanged) {
-    unsubs.push(stopCatalogChanged)
-  }
+  registerRuntimeCatalogChanges(unsubs, () => stopped)
   const runtimeClientEventsSync = createRuntimeClientEventsSync({
     getDesiredEnvironmentIds: () => getRuntimeClientEventEnvironmentIds(readSyncState()),
     getSubscriptionKey: (environmentId) => buildRuntimeClientEventEnvironmentKey([environmentId]),
@@ -271,7 +255,15 @@ export function registerRuntimeClientIpcBridge(
             sync: () => runtimeClientEventsSync.sync([environmentId])
           })
         },
-        { hostsBrowserPages: hostsBrowserPagesFor(environmentId), onClose }
+        {
+          hostsBrowserPages: hostsBrowserPagesFor(environmentId),
+          onClose: () => {
+            if (isCurrent() && isLocalProxyRuntimeEnvironmentId(environmentId)) {
+              cancelDesktopReveal()
+            }
+            onClose?.()
+          }
+        }
       )
       return subscription
     },

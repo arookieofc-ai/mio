@@ -149,13 +149,18 @@ export type AcpTurnEnding = {
   cancelRequested?: boolean
 }
 
+/** Result of probing a saved model through the agent's model command on a replacement session. */
+type AcpSavedModelProbeResult = AcpModelCommandReply | 'inconclusive'
+
+export type AcpSavedModelProbe = (selector: string) => Promise<AcpSavedModelProbeResult | undefined>
+
 /** Undefined means a normally ended /compact succeeded. */
 export type AcpCompactionReply = { outcome: 'skipped' | 'failed'; detail: string }
 
 /** What the agent's own model command reported: the model it now runs, or why it refused. */
 export type AcpModelCommandReply =
   | { applied: string }
-  | { refused: 'notSignedIn' | 'modelUnavailable'; detail: string }
+  | { refused: 'notSignedIn' | 'modelUnavailable'; detail: string; unlisted?: true }
 
 /** A listed chat model and the choices a CLI model id encodes for it. */
 export type AcpListedChatModel = {
@@ -247,6 +252,12 @@ export type AcpDialect = {
     at: number
   ): Pick<AcpTurnEnding, 'stopReason' | 'usageLimit' | 'providerFailure'> | undefined
   authenticationRequired?(error: AcpAgentError): boolean
+  savedModelMayReturn?(
+    error: AcpAgentError,
+    listed: string[],
+    pickedModel: string | undefined,
+    probe?: AcpSavedModelProbe
+  ): Promise<'keep' | 'signedOut' | undefined>
   /** The agent dropped this session; only a new child can reopen it. */
   sessionLost?(error: AcpAgentError, sessionId: string): boolean
   /** A mapped failure notice says the agent dropped this session, though its prompt ends normally. */
@@ -279,6 +290,7 @@ export type AcpDialect = {
     noModel(error: AcpAgentError): boolean
     /** The first release whose command resolves what its option refuses; older ones take ids only. */
     resolvesSelectorsFrom: string
+    probesSavedModelFrom?: string
     text(value: string): string
     reply(text: string): AcpModelCommandReply
   }

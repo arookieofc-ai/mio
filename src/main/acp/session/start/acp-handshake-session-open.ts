@@ -30,14 +30,17 @@ export function assertAcpOpenModelList(
   options: Pick<AcpStructuredOptions, 'read'>
 ): void {
   if (!kept && spec.dialect.needsModelList && options.read().models.length === 0) {
+    // A fresh agy usually lists them (#79101).
+    const replayOnce = spec.agent === 'antigravity' ? 'acp-empty-model-list' : undefined
     throw new AgentSessionStartFailure(
       new Error(`${spec.agent} listed no models`),
-      'never',
+      replayOnce ? 'safe' : 'never',
       agentSessionFailureFact('startFailed', {
         detail: spec.dialect.emptyModelListMessage
           ? providerDiagnostic(spec.dialect.emptyModelListMessage, 'person')
           : undefined
-      })
+      }),
+      replayOnce
     )
   }
 }

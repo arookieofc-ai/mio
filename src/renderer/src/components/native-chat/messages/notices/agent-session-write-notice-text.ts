@@ -2,6 +2,7 @@
 
 import { translate } from '@/i18n/i18n'
 import { expiredAttachmentsSentence } from '../../../../../../shared/agent-session/failures/agent-session-attachment-failure-words'
+import { promptAnswerProblemSentence } from '../../../../../../shared/agent-session/failures/agent-session-prompt-answer-words'
 import {
   agentSessionFailureSentence,
   type AgentSessionFailureWordsContext
@@ -35,12 +36,14 @@ export function agentSessionWriteNoticeText(parts: readonly AgentSessionWriteNot
                 part.expiredAttachmentNames,
                 sayAgentSessionFailureTranslated
               )
-            : agentSessionFailureSentence(
-                part.failure,
-                part.surface,
-                part.context,
-                sayAgentSessionFailureTranslated
-              )
+            : 'answerProblem' in part
+              ? promptAnswerProblemSentence(part.answerProblem, sayAgentSessionFailureTranslated)
+              : agentSessionFailureSentence(
+                  part.failure,
+                  part.surface,
+                  part.context,
+                  sayAgentSessionFailureTranslated
+                )
     )
   )
 }

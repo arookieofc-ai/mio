@@ -24,7 +24,8 @@ export function structuredAgentSessionStartReplay(startedFor: string | undefined
       if (!result.replayOnce) {
         return result
       }
-      if (!startedFor || stopped || !result.retry || !result.replayAccount) {
+      const requiresAccount = result.replayOnce === 'codex-relay-no-spawn'
+      if (!startedFor || stopped || !result.retry || (requiresAccount && !result.replayAccount)) {
         return finalAnswer(result)
       }
       original = result

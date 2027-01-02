@@ -31,6 +31,7 @@ import { DashboardAwaySummaryBanner } from '../dashboard/inbox/DashboardAwaySumm
 import { awaySummaryGroupsAreEmpty } from '../dashboard/inbox/attention-inbox-projection'
 import { useActivityAttentionEventActions } from './activity-attention-event-actions'
 import { useActivityAttentionSummary } from './activity-attention-summary'
+import { useReportThreadsWorthGrouping } from '@/components/sidebar/threads/status-tip/threads-worth-grouping'
 
 export default function ActivityPrototypePage(): React.JSX.Element {
   const [query, setQuery] = useState('')
@@ -76,6 +77,7 @@ export default function ActivityPrototypePage(): React.JSX.Element {
     markAllReadThreads,
     visibleThreadGroups
   } = useAgentPaneThreads({ query, readFilter, groupBy, selectedPaneKey, showChildAgents })
+  useReportThreadsWorthGrouping(true, visibleThreads.length)
   const { attentionEventStore, acknowledgeActivityThreads, unacknowledgeActivityThreads } =
     useActivityAttentionEventActions({
       allThreads,

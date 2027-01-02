@@ -1,6 +1,6 @@
-import { useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
-import { ArrowLeftRight, Gauge, Play } from 'lucide-react-native'
+import { ArrowLeftRight, Check, Gauge, Play } from 'lucide-react-native'
 import { readWholeAgentSessionFailureFact } from '../../../../../../src/shared/agent-session/failures/agent-session-failure'
 import type { NativeChatTextBlock } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { feedback, spacing, typography } from '../../../../theme/mobile-theme'
@@ -11,7 +11,11 @@ import { useMobileTranslation, useMobileUiLocale } from '../../../../i18n/use-mo
 import { INLINE_TEXT_SELECTION } from '../../../../platform/text-selection/inline-text-selection'
 import { MobileNativeChatNoticePill } from './MobileNativeChatNoticePill'
 import { scaledType } from '../messages/mobile-native-chat-message-styles'
-import { nativeChatUsageLimitStatusText } from './native-chat-usage-limit-copy'
+import {
+  nativeChatUsageLimitHasReset,
+  nativeChatUsageLimitStatusText
+} from './native-chat-usage-limit-copy'
+import { useLimitTimes } from '../../status/use-mobile-native-chat-usage-limit'
 import { MobileNativeChatNoticeContext } from './mobile-native-chat-notice-context'
 import { MobileNativeChatEventRow } from '../messages/MobileNativeChatEventRow'
 
@@ -19,47 +23,45 @@ import { MobileNativeChatEventRow } from '../messages/MobileNativeChatEventRow'
 export function MobileNativeChatUsageLimitRow({
   notice,
   text,
+  agentName,
   fontScale,
   onLongPress,
   details
 }: {
   notice: NativeChatTextBlock
   text: string
+  agentName?: string | null
   fontScale: number
   onLongPress?: () => void
   details: ReactNode
 }): React.JSX.Element {
   const colors = useMobileColors()
+  const t = useMobileTranslation()
+  const { usageLimit } = useContext(MobileNativeChatNoticeContext)
+  const failure = readWholeAgentSessionFailureFact(notice.failure)
+  const limit = failure?.kind === 'usageLimitReached' ? failure.usageLimit : undefined
+  const actions =
+    failure?.kind === 'usageLimitReached' &&
+    notice.usageLimitTurnItemId !== undefined &&
+    usageLimit?.turnItemId === notice.usageLimitTurnItemId
+      ? usageLimit
+      : null
+  const { hasReset } = useLimitTimes(actions, limit?.resetsAt)
+  const headline = hasReset ? nativeChatUsageLimitHasReset(limit, agentName, t) : text
+  const Icon = hasReset ? Check : Gauge
   return (
     <MobileNativeChatEventRow
-      icon={<Gauge size={14} color={colors.textMuted} strokeWidth={2} />}
-      label={text}
+      icon={<Icon size={14} color={colors.textMuted} strokeWidth={2} />}
+      label={headline}
       fontScale={fontScale}
       onLongPress={onLongPress}
       wordsLines={0}
       subtitle={<MobileNativeChatUsageLimitStatus notice={notice} fontScale={fontScale} />}
       details={details}
     >
-      {text}
+      {headline}
     </MobileNativeChatEventRow>
   )
-}
-
-/** True from the reset on; re-renders once when it passes. */
-function useResetPassed(resetsAt: number | undefined): boolean {
-  const subscribe = useCallback(
-    (passed: () => void) => {
-      const wait = resetsAt === undefined ? 0 : resetsAt - Date.now()
-      if (wait <= 0) {
-        return () => {}
-      }
-      const timer = setTimeout(passed, Math.min(wait, 2_147_483_647))
-      return () => clearTimeout(timer)
-    },
-    [resetsAt]
-  )
-  const read = () => resetsAt !== undefined && Date.now() >= resetsAt
-  return useSyncExternalStore(subscribe, read, read)
 }
 
 /** Under a usage-limit headline: the reset and Mio's plan on one line, then the actions. */
@@ -84,20 +86,7 @@ export function MobileNativeChatUsageLimitStatus({
     usageLimit?.turnItemId === notice.usageLimitTurnItemId
       ? usageLimit
       : null
-  // Continue applies at the cut's own reset, or earlier once the host says the chat moved accounts;
-  // a move onto an account itself out of quota waits for that account, even past this reset.
-  const movedOutOfQuota = actions?.limitedAccount !== undefined
-  const resetPassed = useResetPassed(
-    resetsAt !== undefined && actions?.continueAt !== undefined
-      ? movedOutOfQuota
-        ? actions.continueAt
-        : Math.min(resetsAt, actions.continueAt)
-      : resetsAt
-  )
-  // The line names the reset Mio waits for.
-  const shownAt =
-    actions?.autoContinue || movedOutOfQuota ? (actions?.continueAt ?? resetsAt) : resetsAt
-  const shownPassed = useResetPassed(shownAt)
+  const { resetPassed, shownAt, shownPassed, hasReset } = useLimitTimes(actions, resetsAt)
   if (failure?.kind !== 'usageLimitReached') {
     return null
   }
@@ -106,7 +95,12 @@ export function MobileNativeChatUsageLimitStatus({
     return null
   }
   const status = nativeChatUsageLimitStatusText(
-    { resetsAt: shownAt, resetPassed: shownPassed, autoContinue: actions?.autoContinue ?? null },
+    {
+      resetsAt: shownAt,
+      resetPassed: shownPassed,
+      hasReset,
+      autoContinue: actions?.autoContinue ?? null
+    },
     t,
     locale
   )

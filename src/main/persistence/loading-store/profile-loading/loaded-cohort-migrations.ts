@@ -7,11 +7,16 @@ import {
 } from '../../../../shared/feature-education/chat-ui-launch-tip-audience'
 import { carriedChatUiLaunchSettings } from '../../../../shared/native-chat/settings/native-chat-providers'
 import { savedChatUiWithTerminalDefaultView } from '../../applying-settings/terminal-settings-migrations'
-import { withSidebarSectionsIntro } from './new-profile-cohort-seeds'
+import {
+  NEW_PROFILE_AGENT_DEFAULT_SURFACE,
+  withSidebarSectionsIntro
+} from './new-profile-cohort-seeds'
 
 import type { StoreRuntimeState } from '../store-runtime-state'
 
-type LoadedCohortMigrationOperationsRuntime = Pick<StoreRuntimeState, 'loadNeedsSave'>
+type LoadedCohortMigrationOperationsRuntime = Pick<StoreRuntimeState, 'loadNeedsSave'> & {
+  readonly serverProfile?: boolean
+}
 
 export class LoadedCohortMigrationOperations {
   constructor(private readonly runtime: LoadedCohortMigrationOperationsRuntime) {}
@@ -67,6 +72,16 @@ export class LoadedCohortMigrationOperations {
         }
       }
     }
+    if (!existingProfile && !this.runtime.serverProfile) {
+      this.runtime.loadNeedsSave = true
+      state = {
+        ...state,
+        settings: {
+          ...state.settings,
+          agentDefaultSurface: NEW_PROFILE_AGENT_DEFAULT_SURFACE
+        }
+      }
+    }
     return state
   }
 
@@ -79,7 +94,7 @@ export class LoadedCohortMigrationOperations {
     }
     // Persist this decision before later settings changes can alter the apparent audience.
     this.runtime.loadNeedsSave = true
-    if (!isRecord(savedProfile)) {
+    if (!isRecord(savedProfile) || isTelemetryOnlyProfile(savedProfile)) {
       return { version: 1, membership: 'excluded', basis: 'new-profile' }
     }
     if (saved !== undefined) {

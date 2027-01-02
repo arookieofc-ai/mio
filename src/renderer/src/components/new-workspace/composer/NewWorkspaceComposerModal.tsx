@@ -43,6 +43,7 @@ import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { isModalShownAboveDefaultLayer } from '@/lib/overlay-interaction/visible-overlay'
 import { getWorkspaceComposerInitialFocusTarget } from '@/lib/workspace/creation/workspace-composer-initial-focus'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
@@ -99,6 +100,10 @@ function ComposerModalBody({
           event.preventDefault()
           const content = event.currentTarget as HTMLElement
           getWorkspaceComposerInitialFocusTarget(content)?.focus({ preventScroll: true })
+          // Until the project is connected the name field is disabled; keep keys out of the terminal behind.
+          if (!content.contains(document.activeElement) && !isModalShownAboveDefaultLayer()) {
+            content.focus({ preventScroll: true })
+          }
         }}
       >
         <QuickTabBody

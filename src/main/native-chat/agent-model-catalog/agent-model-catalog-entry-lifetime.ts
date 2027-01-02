@@ -124,17 +124,56 @@ export function createAgentModelCatalogEntryFactory(
   }
 }
 
+type AgentModelCatalogSuccessState = {
+  entries: Map<string, AgentModelCatalogEntry>
+  retiredObservations: Set<string>
+  dueEntries: Set<string>
+  failures: AgentModelCatalogFailures
+  efforts: ReturnType<typeof createAgentModelEffortDiscovery>
+  entryFromSuccess: ReturnType<typeof createAgentModelCatalogEntryFactory>
+  persistence: AgentModelCatalogPersistence | null
+  evict: () => void
+}
+
+function recordOfflineFallback(
+  state: AgentModelCatalogSuccessState,
+  fingerprint: string,
+  agent: string,
+  success: AgentModelCatalogSuccess
+): void {
+  state.dueEntries.add(fingerprint)
+  state.failures.offlineFallback(fingerprint, agent, success.unavailable)
+}
+
+/** Live listings cannot clear discovery failures or account-unavailability verdicts. */
+function settleAgentModelDiscovery(
+  state: AgentModelCatalogSuccessState,
+  fingerprint: string,
+  agent: string,
+  success: AgentModelCatalogSuccess,
+  settled: boolean,
+  accountKnown: boolean,
+  offlineFallback: boolean
+): void {
+  if (offlineFallback) {
+    if (settled) {
+      recordOfflineFallback(state, fingerprint, agent, success)
+    }
+  } else {
+    if (settled) {
+      state.dueEntries.delete(fingerprint)
+    }
+    if (accountKnown || success.unavailable) {
+      state.failures.listed(fingerprint, agent, success.origin, success.unavailable)
+    }
+  }
+  if (settled && independentAgentModelCatalog(agent)) {
+    state.efforts.catalogAttempted(fingerprint, agent, offlineFallback || success.complete === true)
+  }
+}
+
 function writeAgentModelCatalogSuccess(
-  state: {
-    entries: Map<string, AgentModelCatalogEntry>
-    retiredObservations: Set<string>
-    dueEntries: Set<string>
-    failures: AgentModelCatalogFailures
-    efforts: ReturnType<typeof createAgentModelEffortDiscovery>
-    entryFromSuccess: ReturnType<typeof createAgentModelCatalogEntryFactory>
-    persistence: AgentModelCatalogPersistence | null
-    evict: () => void
-  },
+  state: AgentModelCatalogSuccessState,
   fingerprint: string,
   agent: string,
   success: AgentModelCatalogSuccess,
@@ -143,30 +182,32 @@ function writeAgentModelCatalogSuccess(
   accountKnown = settled,
   unchanged = false
 ): AgentModelCatalogEntry | null {
+  const previous = state.entries.get(fingerprint)
+  const standing = state.retiredObservations.has(fingerprint) ? undefined : previous
+  const independent = independentAgentModelCatalog(agent)
+  const fallback = source === 'discovery' && success.offlineFallback === true
+  const keepStanding =
+    fallback &&
+    standing !== undefined &&
+    (!independent || !settled || standing.discovered?.complete === true)
+  if (keepStanding) {
+    settleAgentModelDiscovery(state, fingerprint, agent, success, settled, accountKnown, true)
+    return null
+  }
   const entry =
-    (unchanged ? state.entries.get(fingerprint) : undefined) ??
+    (unchanged ? standing : undefined) ??
     state.entryFromSuccess(fingerprint, agent, success, source)
   if (!entry) {
-    if (settled && source === 'discovery' && independentAgentModelCatalog(agent)) {
+    if (settled && source === 'discovery' && independent) {
       state.failures.probeFailed(fingerprint, agent, new Error('agent listed no models'))
     }
     return null
   }
   state.retiredObservations.delete(fingerprint)
-  const previous = state.entries.get(fingerprint)
   state.entries.delete(fingerprint)
   state.entries.set(fingerprint, entry)
-  // Live listings cannot clear discovery failures or account-unavailability verdicts.
   if (source === 'discovery') {
-    if (settled) {
-      state.dueEntries.delete(fingerprint)
-    }
-    if (accountKnown || success.unavailable) {
-      state.failures.listed(fingerprint, agent, success.origin, success.unavailable)
-    }
-  }
-  if (settled && source === 'discovery' && independentAgentModelCatalog(agent)) {
-    state.efforts.catalogAttempted(fingerprint, agent, success.complete === true)
+    settleAgentModelDiscovery(state, fingerprint, agent, success, settled, accountKnown, fallback)
   }
   state.evict()
   // Unchanged per-turn listings need no disk write.

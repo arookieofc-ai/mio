@@ -152,7 +152,8 @@ export function encodeTerminalStreamText(value: string): Uint8Array {
 }
 
 export function decodeTerminalStreamText(payload: Uint8Array): string {
-  return new TextDecoder().decode(payload)
+  // The host counts a leading U+FEFF in the stream sequence.
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(payload)
 }
 
 function isTerminalStreamOpcode(value: number): value is TerminalStreamOpcode {

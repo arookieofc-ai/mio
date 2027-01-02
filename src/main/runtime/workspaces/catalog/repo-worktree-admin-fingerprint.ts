@@ -53,6 +53,7 @@ function decodeTrimmedUtf8(buf: Buffer): string {
 }
 // Bound per-repo filesystem probes so hundreds of worktrees cannot flood the polling threadpool.
 const LINKED_WORKTREE_PROBE_CONCURRENCY = 8
+const MAX_ADMIN_FINGERPRINT_LINKED_WORKTREES = 512
 
 const inFlightAdminFingerprintProbes = new Map<string, Promise<WorktreeAdminProbeResult>>()
 const lastFingerprintUnknownWarnAt = new Map<string, number>()
@@ -120,6 +121,10 @@ export async function readRepoWorktreeAdminFingerprint(repoPath: string): Promis
     }
     const adminDir = path.join(commonDir, 'worktrees')
     const names = await readLinkedWorktreeNames(adminDir)
+    // Without continuous native watch coverage a large catalog needs a real listing after its TTL.
+    if (names.length > MAX_ADMIN_FINGERPRINT_LINKED_WORKTREES) {
+      return null
+    }
     const [mainHead, mainExists, packedRefs, reftable] = await Promise.all([
       readHeadStamp(commonDir, commonDir),
       readExistenceStamp(repoPath),

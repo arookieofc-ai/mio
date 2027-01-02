@@ -14,10 +14,9 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { isClipboardTextByteLengthOverLimit } from '../../../../shared/clipboard/clipboard-text'
 import { getGitHubLabelColor } from '../../../../shared/github/work-items/label-colors'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../shared/quick-open/composed-search-text'
-
 export type PickerOption = { key: string; primary: string; secondary?: string; color?: string }
 
 export function buildLabelPickerOptions(
@@ -99,12 +98,11 @@ export function filterPullRequestPickerOptions(
   if (!trimmedQuery) {
     return options
   }
-  const q = toComposedSearchQuery(trimmedQuery)
-  return options.filter(
-    (o) =>
-      includesComposedSearchText(o.primary.toLowerCase(), q) ||
-      includesComposedSearchText((o.secondary ?? '').toLowerCase(), q)
-  )
+  const words = toSearchWords(trimmedQuery)
+  return options.filter((o) => {
+    const text = `${o.primary}\n${o.secondary ?? ''}`.toLowerCase()
+    return matchesSearchWords(text, words)
+  })
 }
 
 function pickerFallbackText(

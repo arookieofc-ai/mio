@@ -14,6 +14,11 @@ import {
   type SlackPeople
 } from '../../../../shared/connectors/slack-message-markup'
 import { showSlackMentionTokens } from '../../../../shared/connectors/slack-mention-tokens'
+import {
+  LEADING_COMMANDS_ONLY,
+  showNativeChatInvocations,
+  type NativeChatInvocations
+} from './markdown/native-chat-invocation-tokens'
 
 /** Room member names whose `@Name` mentions render as chips in this chat's messages. */
 export const NativeChatMentionNamesContext = createContext<readonly string[] | null>(null)
@@ -42,6 +47,10 @@ export const NativeChatBotChatTitleContext = createContext<
 
 /** The Slack people this chat knows; with them, Slack's `<@U…>` tokens in its text draw as names. */
 export const NativeChatSlackPeopleContext = createContext<SlackPeople | null>(null)
+
+/** The skills this chat knows, which style as plain purple text wherever a sent message names them. */
+export const NativeChatInvocationsContext =
+  createContext<NativeChatInvocations>(LEADING_COMMANDS_ONLY)
 
 /** Whether `@everyone` is a chip too: a group's, never a bot's own chat. */
 export const NativeChatMentionEveryoneContext = createContext(true)
@@ -75,6 +84,14 @@ function mentionNode(text: string, chat?: string): MarkdownNode {
       hName: 'span',
       hProperties: { [MENTION_PROPERTY]: 'true', ...(chat ? { [BOT_CHAT_PROPERTY]: chat } : {}) }
     }
+  }
+}
+
+function invocationNode(text: string): MarkdownNode {
+  return {
+    type: 'text',
+    value: text,
+    data: { hName: 'span', hProperties: { [MENTION_PROPERTY]: 'command' } }
   }
 }
 
@@ -142,9 +159,15 @@ function MentionSpan({
   node: _node,
   'data-mio-bot-chat': chat,
   ...props
-}: SpanProps & { 'data-mio-bot-chat'?: string }): React.JSX.Element {
+}: SpanProps & {
+  'data-mio-bot-chat'?: string
+  'data-mio-mention'?: string
+}): React.JSX.Element {
   if (chat) {
     return <BotChatMentionChip {...props} chat={chat} />
+  }
+  if (props['data-mio-mention'] === 'command') {
+    return <span {...props} className="font-medium text-chat-invocation" />
   }
   return 'data-mio-mention' in props ? (
     <span {...props} className={MENTION_CHIP} />
@@ -178,18 +201,22 @@ function BotChatMentionChip({
 }
 
 /** Chips room members' `@Name`s; with `slackMentions`, a Slack message's drawn mentions too; with
- *  `slackPeople`, Slack's mention tokens. */
+ *  `slackPeople`, Slack's mention tokens; with `invocations`, commands and skills. */
 export function createNativeChatMentionExtension(
   names: readonly string[],
   everyone = true,
   slackMentions = false,
-  slackPeople: SlackPeople | null = null
+  slackPeople: SlackPeople | null = null,
+  invocations: NativeChatInvocations | null = null
 ): Pick<CommentMarkdownExtension, 'remarkPlugins' | 'sanitizeAttributes' | 'components'> {
   return {
     remarkPlugins: [
       () => (tree: MarkdownNode, file: { value: unknown }) => {
         if (slackPeople) {
           showSlackMentionTokens(tree, slackPeople, mentionNode)
+        }
+        if (invocations) {
+          showNativeChatInvocations(tree, invocations, invocationNode)
         }
         splitMentions(tree, names, everyone, String(file.value), slackMentions)
       }

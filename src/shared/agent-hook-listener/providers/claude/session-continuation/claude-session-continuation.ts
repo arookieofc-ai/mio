@@ -1,19 +1,19 @@
 import { open, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { setBoundedMapEntry } from '../collections/bounded-collection'
+import { setBoundedMapEntry } from '../../../../collections/bounded-collection'
 import {
   normalizeAgentProviderSession,
   type AgentProviderSessionMetadata
-} from '../agent-session/lifecycle/agent-session-resume'
-import type { AgentHookEventPayload } from './listener-event'
-import { scanFileRegionsBackwardAsync } from './reverse-file-region-scan'
-import { TRANSCRIPT_CHUNK_BYTES } from './transcript-reader'
-import { isClaudeToolResultContent } from './providers/claude/transcripts/claude-tool-content'
+} from '../../../../agent-session/lifecycle/agent-session-resume'
+import type { AgentHookEventPayload } from '../../../listener-event'
+import { scanFileRegionsBackwardAsync } from '../../../reverse-file-region-scan'
+import { TRANSCRIPT_CHUNK_BYTES } from '../../../transcript-reader'
+import { isClaudeToolResultContent } from '../transcripts/claude-tool-content'
 import {
   claudeMessageWithoutSyntheticText,
   isClaudeTranscriptErrorRow
-} from './providers/claude/transcripts/claude-synthetic-message'
-import { isRecord } from '../validation/is-record'
+} from '../transcripts/claude-synthetic-message'
+import { isRecord } from '../../../../validation/is-record'
 
 const FIRST_SCAN_BYTES = 1024 * 1024
 // Why: a rescan reads only what was appended, plus enough to re-read a line split at the old end.

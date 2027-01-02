@@ -1,3 +1,5 @@
+import { OPEN_MODAL_OVERLAY_SELECTOR } from './body-overlay-attributes'
+
 // The always-mounted worktree sidebar is page chrome, not an Escape-owning popup.
 const OVERLAY_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [role="listbox"]:not([data-worktree-sidebar]):not([data-focus-behavior="page"]), [role="menu"]'
@@ -57,6 +59,35 @@ export function isVisibleOverlay(element: Element, options?: VisibleOverlayOptio
   return (
     style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0
   )
+}
+
+// The z-50 layer Dialog and Sheet use unless a caller raises them.
+const DEFAULT_MODAL_Z_INDEX = 50
+
+/** A default-layer dialog opened now would sit, focused, behind this modal's backdrop. */
+export function isModalShownAboveDefaultLayer(): boolean {
+  return hasShownModalBackdrop(
+    (backdrop) => Number(getComputedStyle(backdrop).zIndex) > DEFAULT_MODAL_Z_INDEX
+  )
+}
+
+function hasShownModalBackdrop(matches: (backdrop: Element) => boolean): boolean {
+  // Why: read only body-level layers; a document-wide selector scan costs ms on a large DOM.
+  for (const layer of document.body.children) {
+    const backdrops = layer.hasAttribute('data-activity-portal-container')
+      ? layer.children
+      : [layer]
+    for (const backdrop of backdrops) {
+      if (
+        backdrop.matches(OPEN_MODAL_OVERLAY_SELECTOR) &&
+        backdrop.checkVisibility() &&
+        matches(backdrop)
+      ) {
+        return true
+      }
+    }
+  }
+  return false
 }
 
 // These don't own Escape, but still paint above pages: popper surfaces (tooltips, hover cards),

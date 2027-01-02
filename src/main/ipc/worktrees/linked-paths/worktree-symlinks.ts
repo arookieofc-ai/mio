@@ -1,4 +1,6 @@
-import { symlink, mkdir, stat, lstat, unlink, realpath } from 'node:fs/promises'
+import { symlinkWorktreePath } from './worktree-link-creation'
+export { worktreeSymlinkTypeCandidates } from './worktree-link-creation'
+import { mkdir, stat, lstat, unlink, readlink, realpath } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import {
   canCloneWithApfs,
@@ -16,6 +18,7 @@ import {
   type WorktreeCopyBudget
 } from './worktree-include-copy-budget'
 import { getSafeRelativePath } from '../../../git/worktrees/content-paths/worktree-symlink-detection'
+import { isNonNullObject } from '../../../../shared/validation/is-record'
 import { copyPath } from '../../../../shared/copy-path'
 
 type WorktreeLinkedPathOptions = {
@@ -27,38 +30,6 @@ type WorktreeLinkedPathOptions = {
 
 // link prefers APFS clone then symlink; copy requires independent content; share always links so one install serves all worktrees.
 type WorktreeMaterializeMode = 'link' | 'copy' | 'share'
-
-/** Try privilege-free Windows junctions first, retaining symlink fallback for UNC targets such as WSL. */
-export function worktreeSymlinkTypeCandidates(
-  platform: NodeJS.Platform,
-  sourceIsDirectory: boolean
-): ('junction' | 'dir' | 'file')[] {
-  if (!sourceIsDirectory) {
-    return ['file']
-  }
-  return platform === 'win32' ? ['junction', 'dir'] : ['dir']
-}
-
-async function symlinkWorktreePath(
-  source: string,
-  target: string,
-  sourceIsDirectory: boolean,
-  platform: NodeJS.Platform
-): Promise<void> {
-  await mkdir(dirname(target), { recursive: true })
-  // Windows needs an explicit link type; POSIX safely ignores it.
-  const candidates = worktreeSymlinkTypeCandidates(platform, sourceIsDirectory)
-  for (let index = 0; index < candidates.length; index++) {
-    try {
-      await symlink(source, target, candidates[index])
-      return
-    } catch (error) {
-      if (index === candidates.length - 1) {
-        throw error
-      }
-    }
-  }
-}
 
 async function copyWorktreePath(source: string, target: string): Promise<void> {
   await mkdir(dirname(target), { recursive: true })
@@ -298,10 +269,13 @@ export async function createWorktreeSharedPaths(
   await materializeWorktreePaths(primaryPath, worktreePath, paths, 'share', options)
 }
 
+type RemovedWorktreeLink = { path: string; linkText: string; toDirectory: boolean }
+
 export async function removeWorktreeLinkedPaths(
   worktreePath: string,
   paths: readonly string[]
-): Promise<void> {
+): Promise<RemovedWorktreeLink[]> {
+  const removed: RemovedWorktreeLink[] = []
   for (const rawPath of paths) {
     const safePath = getSafeRelativePath(rawPath)
     if (!safePath.safe) {
@@ -311,11 +285,32 @@ export async function removeWorktreeLinkedPaths(
     try {
       const s = await lstat(target)
       if (s.isSymbolicLink()) {
+        const linkText = await readlink(target)
+        const toDirectory = await stat(target).then(
+          (source) => source.isDirectory(),
+          () => false
+        )
         await unlink(target)
+        removed.push({ path: target, linkText, toDirectory })
       }
     } catch (error) {
-      if ((error as { code?: unknown })?.code !== 'ENOENT') {
+      if (!isNonNullObject(error) || error.code !== 'ENOENT') {
         console.error(`[worktree-symlinks] Failed to remove "${safePath.rel}" (${target}):`, error)
+      }
+    }
+  }
+  return removed
+}
+
+export async function restoreWorktreeLinkedPaths(
+  removed: readonly RemovedWorktreeLink[]
+): Promise<void> {
+  for (const { path, linkText, toDirectory } of removed.toReversed()) {
+    try {
+      await symlinkWorktreePath(linkText, path, toDirectory, process.platform)
+    } catch (error) {
+      if (!isNonNullObject(error) || error.code !== 'EEXIST') {
+        console.error(`[worktree-symlinks] Failed to restore "${path}":`, error)
       }
     }
   }

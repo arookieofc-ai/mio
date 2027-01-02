@@ -1,15 +1,10 @@
 import type { PRComment } from '../../../../../../src/shared/github/comments/comment-types'
 import { isMutablePRConversationComment } from '../../../../../../src/shared/github/comments/pr-comment-mutability'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../../../src/shared/github/repositories/repository-identity'
-import type { PRState } from '../../../../../../src/shared/github/pull-requests/pull-request-types'
 
 // Only inline review threads have resolvable node ids; conversation comments cannot resolve.
 export function isResolvableComment(comment: Pick<PRComment, 'threadId'>): boolean {
   return typeof comment.threadId === 'string' && comment.threadId.length > 0
-}
-
-export function canAddRootComment(state: PRState | null | undefined): boolean {
-  return state === 'open' || state === 'draft'
 }
 
 export type ReplyParams = {

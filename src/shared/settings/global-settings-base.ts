@@ -121,6 +121,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     manualAccountSwitchAt?: Partial<Record<'claude' | 'codex' | 'antigravity', number>>
     /** Off by default: prepare context summaries while an agent works where supported. */
     nativeChatBackgroundCompaction?: boolean
+    /** Keep the last prompts sent from the launch composer so they can be used again; absent means on. */
+    nativeChatPromptHistory?: boolean
     /** Main-owned: which settings settings.json decides and which changes it still lacks. */
     settingsFileState?: SettingsFileState
   }

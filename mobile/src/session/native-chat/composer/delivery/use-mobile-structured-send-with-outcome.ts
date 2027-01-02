@@ -35,6 +35,7 @@ import type { MobileStructuredSendsOut } from './use-mobile-structured-stop-offe
 import { structuredSessionOperationId } from '../../agent-session/structured-session-operation-id'
 import { UNCONFIRMED_SEND_MESSAGE } from './use-mobile-native-chat-unconfirmed-sends'
 import { timeoutForDeadline } from '../../agent-session/mobile-structured-agent-session-rpc'
+import { rejectIfMobileMessageTooLong } from './mobile-message-too-long'
 import { nativeChatTextWithFileReferences } from '../attachments/mobile-native-chat-file-attachment'
 import {
   actionableStructuredApproval,
@@ -230,7 +231,7 @@ export function useMobileStructuredSendWithOutcome(args: {
         )
         return 'rejected'
       }
-      if (body.blocks.length === 0) {
+      if (body.blocks.length === 0 || rejectIfMobileMessageTooLong(body.blocks, onSendError)) {
         return 'rejected'
       }
       const send = {

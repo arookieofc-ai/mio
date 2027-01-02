@@ -7,6 +7,10 @@ import { readPrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { TextTooltip } from '@/components/ui/tooltip'
+import {
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../shared/quick-open/composed-search-text'
 
 // A filter appears once the list no longer fits at a glance.
 export const FILTER_FROM = 10
@@ -17,8 +21,10 @@ export function filterByName<T>(
   query: string,
   name: (item: T) => string
 ): T[] {
-  const needle = query.trim().toLowerCase()
-  return needle ? items.filter((item) => name(item).toLowerCase().includes(needle)) : [...items]
+  const words = toSearchWords(query)
+  return words.length > 0
+    ? items.filter((item) => matchesSearchWords(name(item).toLowerCase(), words))
+    : [...items]
 }
 
 export function BotPickFilter({

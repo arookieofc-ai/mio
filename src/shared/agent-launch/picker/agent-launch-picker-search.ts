@@ -1,6 +1,7 @@
 import { agentPickerModels } from './agent-launch-picker-catalog'
 import { resolveAgentChoiceLayers } from '../choices/agent-choice-layers'
 import { shareAgentPickerMatches } from './agent-launch-picker-search-share'
+import { matchesSearchWords, toSearchWords } from '../../quick-open/composed-search-text'
 import type { TuiAgent } from '../catalog/tui-agent'
 import type { AgentPickerEntry, AgentPickerModel } from './agent-launch-picker'
 import type { AgentDedicatedChoices } from '../choices/agent-launch-choices'
@@ -27,7 +28,7 @@ export function filterAgentPickerEntries(
   entries: readonly AgentPickerEntry[],
   query: string
 ): AgentPickerEntry[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const words = toSearchWords(query)
   if (!words.length) {
     return [...entries]
   }
@@ -35,7 +36,7 @@ export function filterAgentPickerEntries(
     const haystack = [entry.agent, entry.label, ...agentPickerEntryAliases(entry)]
       .join(' ')
       .toLowerCase()
-    return words.every((word) => haystack.includes(word))
+    return matchesSearchWords(haystack, words)
   })
 }
 

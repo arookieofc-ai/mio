@@ -28,7 +28,8 @@ export function seedHeadlessTerminalFromSpawnResult(
       ...(typeof result.snapshotKittyKeyboardFlags === 'number'
         ? { kittyKeyboardFlags: result.snapshotKittyKeyboardFlags }
         : {}),
-      ...(result.snapshotTerminalOwner ? { terminalOwner: result.snapshotTerminalOwner } : {})
+      ...(result.snapshotTerminalOwner ? { terminalOwner: result.snapshotTerminalOwner } : {}),
+      ...(result.providerSeq !== undefined ? { providerSeq: result.providerSeq } : {})
     })
   } else if (
     // Seed even when the renderer owns history: its xterm holds only this same payload, and a pane

@@ -1,4 +1,8 @@
-import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-types'
+import { asRecord } from '../../ai-vault/parsing/session-record-fields'
+import type {
+  NativeChatImageRefBlock,
+  NativeChatMessage
+} from '../../../shared/native-chat/native-chat-types'
 import { extractAntigravityUserRequest } from '../../../shared/agent-hook-listener/transcript-lines'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
@@ -16,6 +20,15 @@ export function decodeAntigravityTranscriptLine(
 
 export function isAntigravitySystemMessageRecord(record: Record<string, unknown>): boolean {
   return extractString(record.type) === 'SYSTEM_MESSAGE'
+}
+
+function antigravityImageRefs(media: unknown): NativeChatImageRefBlock[] {
+  return Array.isArray(media)
+    ? media.flatMap((entry) => {
+        const path = extractString(asRecord(entry)?.uri)
+        return path ? [{ type: 'image-ref' as const, path }] : []
+      })
+    : []
 }
 
 export function decodeAntigravityTranscriptRecord(
@@ -37,13 +50,15 @@ export function decodeAntigravityTranscriptRecord(
     (type === 'USER_INPUT' || type === 'REQUEST')
   ) {
     const text = extractAntigravityUserRequest(content)
-    return text
+    // An image sent without words has an empty request; skipping it would shift every later turn.
+    const blocks = text ? [{ type: 'text' as const, text }] : antigravityImageRefs(record.media)
+    return blocks.length > 0
       ? {
           recordId,
           message: {
             id: recordId,
             role: 'user',
-            blocks: [{ type: 'text', text }],
+            blocks,
             timestamp,
             source: 'transcript'
           }

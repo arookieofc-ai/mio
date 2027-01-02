@@ -137,10 +137,10 @@ export function bindFreshSpawnFollowReset(session: ConnectPanePtySession): void 
    * mirror first. The restore is built after scanning the profile because its
    * `?1049l` moves both records to the other screen's slot.
    */
-  session.writeReplayEpilogue = <T>(
+  session.writeReplayEpilogue = (
     profile: string,
-    write: (data: string) => T = session.writeReplayData
-  ): T => {
+    write: (data: string) => void | Promise<void> = session.writeReplayData
+  ): void | Promise<void> => {
     session.kittyKeyboardModes.scan(profile)
     const kitty = buildKittyKeyboardRestore(session.kittyKeyboardModes.snapshotFlags)
     session.kittyKeyboardModes.scan(kitty)

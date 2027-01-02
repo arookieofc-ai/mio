@@ -6,6 +6,7 @@ import { transform } from 'oxc-transform-react'
 const REACT_COMPILER_OPTIONS = { target: '19' }
 
 const mobileDir = fileURLToPath(new URL('../../../../mobile', import.meta.url))
+const memoSentinelModule = fileURLToPath(new URL('./react-memo-sentinel.mjs', import.meta.url))
 const normalizeForCompare = (file) =>
   process.platform === 'win32' ? normalize(file).toLowerCase() : normalize(file)
 
@@ -32,6 +33,19 @@ export const reactCompilerShim = {
     options.plugins?.some((plugin) => plugin.name === REACT_COMPILER_PLUGIN_NAME) === true
 }
 
+// The compiler repeats the same registry lookup in hundreds of memo slots. Share it across routes.
+function shareMemoSentinel(source, code) {
+  const lookup = 'Symbol.for("react.memo_cache_sentinel")'
+  if (
+    !code.includes(lookup) ||
+    source.includes('react.memo_cache_sentinel') ||
+    code.includes('mioMemoSentinel')
+  ) {
+    return code
+  }
+  return `import { mioMemoSentinel } from ${JSON.stringify(memoSentinelModule)}\n${code.replaceAll(lookup, 'mioMemoSentinel')}`
+}
+
 // Same compiler as the Metro build (app.json experiments.reactCompiler), so the page memoizes alike.
 export const mobileReactCompilerPlugin = {
   name: REACT_COMPILER_PLUGIN_NAME,
@@ -54,7 +68,10 @@ export const mobileReactCompilerPlugin = {
       if (result.fatal || result.errors.some((error) => error.severity === 'Error')) {
         return { errors: result.errors.map((error) => ({ text: error.message })) }
       }
-      return { contents: result.code, loader: lang === 'tsx' ? 'jsx' : 'js' }
+      return {
+        contents: shareMemoSentinel(source, result.code),
+        loader: lang === 'tsx' ? 'jsx' : 'js'
+      }
     })
   }
 }

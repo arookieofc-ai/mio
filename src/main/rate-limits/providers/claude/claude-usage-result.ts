@@ -3,6 +3,12 @@ import type {
   UsageRateLimitMetadata
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
+export function claudeLoginRefused(reading: ProviderRateLimits): boolean {
+  return ['missing-credentials', 'missing-scope', 'no-subscription'].includes(
+    reading.usageMetadata?.failureKind ?? ''
+  )
+}
+
 export function abortedClaudeRateLimitResult(): ProviderRateLimits {
   return {
     provider: 'claude',

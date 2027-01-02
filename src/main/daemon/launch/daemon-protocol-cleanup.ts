@@ -6,6 +6,7 @@ import { getDaemonPidPath, getDaemonSocketPath, getDaemonTokenPath } from './dae
 import { killStaleDaemon } from './daemon-stale-kill'
 import { CLEAN_DISCONNECT_PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 import { countLiveDaemonSessions, type ListSessionsResult } from '../protocol/daemon-rpc-contract'
+import { removeNodeDaemonRun } from './node-daemon-run-record'
 
 const DAEMON_SELF_SHUTDOWN_WAIT_MS = 5_000
 
@@ -49,11 +50,14 @@ export async function cleanupDaemonForProtocol(
   const client = new DaemonClient({ socketPath, tokenPath, protocolVersion })
   let killedCount = 0
   let killedRelayCount = 0
+  let targetLaunchNonce: string | null = null
   let didRequestShutdown = false
   let didKillStaleDaemon = false
   try {
     await client.ensureConnected()
-    if (expectedOwnerPid !== undefined && client.getDaemonIdentity()?.pid !== expectedOwnerPid) {
+    const daemonIdentity = client.getDaemonIdentity()
+    targetLaunchNonce = daemonIdentity?.launchNonce ?? null
+    if (expectedOwnerPid !== undefined && daemonIdentity?.pid !== expectedOwnerPid) {
       throw new DaemonEndpointOwnershipError(
         'Daemon cleanup aborted: the endpoint is owned by a different daemon than expected'
       )
@@ -104,6 +108,10 @@ export async function cleanupDaemonForProtocol(
     }
   } finally {
     client.disconnect()
+  }
+
+  if (didRequestShutdown) {
+    await removeNodeDaemonRun(runtimeDir, targetLaunchNonce)
   }
 
   if (didRequestShutdown && protocolVersion >= CLEAN_DISCONNECT_PROTOCOL_VERSION) {

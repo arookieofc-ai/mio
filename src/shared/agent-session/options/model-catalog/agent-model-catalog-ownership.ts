@@ -22,7 +22,13 @@ export const EXPIRING_AGENT_MODEL_LISTING_TTL_MS = 15 * 60_000
 
 /** Installed or account-hosted catalogs can change without touching a watched local file. */
 export function expiresAgentModelListing(agent: string): boolean {
-  return agent === 'opencode' || agent === 'opencode2' || agent === 'codex' || agent === 'pi'
+  return (
+    agent === 'opencode' ||
+    agent === 'opencode2' ||
+    agent === 'codex' ||
+    agent === 'grok' ||
+    agent === 'pi'
+  )
 }
 
 export function usesModelSpecificAcpEfforts(agent: string): boolean {

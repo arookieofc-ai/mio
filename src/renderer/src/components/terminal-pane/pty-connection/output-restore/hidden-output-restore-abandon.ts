@@ -45,6 +45,10 @@ export function bindAbandonHiddenOutputRestore(session: ConnectPanePtySession): 
     const replayingSnapshot = session.hiddenOutputRestoreReplayingSnapshot
     session.hiddenOutputRestoreReplayingSnapshot = null
     session.hiddenOutputRestoreUnhideSeq = null
+    if (session.hiddenOutputSnapshotScrollRestore?.ptyId === expectedPtyId) {
+      // Before the generation moves on, while the restore still counts as current.
+      session.hiddenOutputSnapshotScrollRestore.stopImages?.()
+    }
     session.hiddenOutputRestoreGeneration += 1
     if (
       session.hiddenOutputSnapshotScrollRestore?.valid &&
