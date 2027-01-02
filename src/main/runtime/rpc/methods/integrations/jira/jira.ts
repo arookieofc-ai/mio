@@ -50,6 +50,9 @@ function generationOwner(context: Pick<RpcContext, 'pairedDeviceId' | 'caller'>)
   if (context.caller?.kind === 'local-cli') {
     return 'local-cli'
   }
+  if (context.caller?.kind === 'desktop') {
+    return 'desktop'
+  }
   throw new Error('A title generation request needs an authenticated connection.')
 }
 

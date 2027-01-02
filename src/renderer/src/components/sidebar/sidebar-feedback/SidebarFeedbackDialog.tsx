@@ -170,6 +170,12 @@ export function SidebarFeedbackDialog({
             images: images.map((image) => ({ contentType: image.contentType, data: image.data }))
           })
           if (!result.ok) {
+            if (result.status === null && result.error) {
+              if (mountedRef.current) {
+                toast.info(result.error)
+              }
+              return
+            }
             reportSubmitError(new Error(`Feedback request failed: ${result.error}`))
             return
           }

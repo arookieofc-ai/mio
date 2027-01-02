@@ -113,6 +113,14 @@ export const AiVaultPrepareSessionHandoffParams = lazyZodObject(() => ({
   filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH)
 }))
 
+export const AiVaultBuildHandoffPackParams = lazyZodObject(() => ({
+  agent: z.string().min(1).max(64),
+  filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH),
+  mode: z.enum(['summary', 'full']).optional(),
+  maxMessages: z.number().int().positive().max(2000).optional(),
+  maxChars: z.number().int().positive().max(500_000).optional()
+}))
+
 // Longer preview text is cut, not refused: the host bounds the transcript it builds anyway.
 const HANDOFF_PREVIEW_TEXT_MAX = 16 * 1024
 const handoffText = lazyZodSchema(() =>

@@ -9,7 +9,7 @@ export const PLUGIN_SYNTAX_CONFIGURATION_MAX_BYTES = 64 * 1024
 const JSON_DEPTH_LIMIT = 64
 const JSON_NODE_LIMIT = 100_000
 
-type GrammarRule = {
+export type GrammarRule = {
   name?: string
   contentName?: string
   comment?: string

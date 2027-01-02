@@ -157,6 +157,7 @@ export function createTauriNativeAppApi(): Partial<AppApi> {
       ),
     relaunch: invokeRestart,
     restart: invokeRestart,
+    quit: () => invokeNative<void>('mio_quit'),
     // Why native: the elevation helper + UAC handoff live in the Rust owner
     // like Electron main, so the web desktop-app reject only applies off the
     // Tauri host.
@@ -194,6 +195,7 @@ export function createTauriNativeAppNamespaceApi(): Pick<PreloadApi, 'app'> {
       reload: api.reload ?? fallback.reload,
       relaunch: api.relaunch ?? fallback.relaunch,
       restart: api.restart ?? fallback.restart,
+      quit: api.quit ?? fallback.quit,
       restartAsAdministrator: api.restartAsAdministrator ?? fallback.restartAsAdministrator
     }
   }

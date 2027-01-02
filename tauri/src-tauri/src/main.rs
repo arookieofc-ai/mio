@@ -827,6 +827,22 @@ fn mio_relaunch(
     std::process::exit(DEV_RESTART_EXIT_CODE);
 }
 
+#[tauri::command]
+fn mio_quit(
+    app: AppHandle,
+    runtime: State<Arc<MiodRuntime>>,
+    state: State<Arc<NativeWindowState>>,
+    saver: State<Arc<WindowStateSaver>>,
+) {
+    if let Some(window) = app.get_webview_window("main") {
+        save_window_state_if_ready(&saver, &window, &state, true);
+        emit_close_request(&window, &state, true);
+    } else {
+        runtime.close_owner();
+        app.exit(0);
+    }
+}
+
 // Why: Electron's Force Reload bypasses the HTTP cache
 // (webContents.reloadIgnoringCache); WebView2 exposes no such call, so drive
 // CDP Page.reload with ignoreCache — the same mechanism the guest
@@ -1281,6 +1297,7 @@ fn main() {
             mio_reveal_window,
             mio_window_ready,
             mio_relaunch,
+            mio_quit,
             mio_main_force_reload,
             mio_consume_second_instance_events,
             mio_consume_pending_open_settings,

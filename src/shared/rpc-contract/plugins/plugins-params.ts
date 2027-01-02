@@ -35,13 +35,20 @@ export const PluginRpcConsentParams = lazyZodSchema(() =>
 
 export const PluginReadPanelEntryParams = lazyZodObject(() => ({
   pluginKey: z.string().min(1),
-  panelId: z.string().min(1)
+  panelId: z.string().min(1),
+  theme: z
+    .object({
+      colorScheme: z.enum(['light', 'dark']),
+      tokens: z.string()
+    })
+    .optional()
 }))
 
 export const PluginInvokeCommandParams = lazyZodObject(() => ({
   pluginKey: z.string().min(1),
   commandId: z.string().min(1),
-  args: z.unknown().optional()
+  args: z.unknown().optional(),
+  timeoutMs: z.number().int().positive().max(120_000).optional()
 }))
 
 export const PluginsPanelActionParams = lazyZodSchema(() => z.unknown())

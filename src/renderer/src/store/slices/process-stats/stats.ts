@@ -3,7 +3,6 @@ import type { AppState } from '../../types'
 import type { StatsSummary } from '../../../../../shared/diagnostics/process-stats-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { USAGE_ANALYTICS_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/host-runtime-capabilities'
-import { callRuntimeRpc } from '../../../runtime/rpc/calls/runtime-rpc-call'
 import { runtimeEnvironmentSupportsCapability } from '../../../runtime/rpc/compatibility/runtime-capability-proof'
 import { usageHostKey } from '../usage/usage-host'
 import { clearUsageProviderData } from '../usage/usage-provider-slices'
@@ -75,23 +74,7 @@ export const createStatsSlice: StateCreator<AppState, [], [], StatsSlice> = (set
     renewStatsHostView: () => startView(get().statsHost, {}),
 
     fetchStatsSummary: async () => {
-      const host = get().statsHost
-      const epoch = get().statsHostEpoch
-      try {
-        const summary =
-          host.kind === 'local'
-            ? await window.api.stats.getSummary()
-            : await callRuntimeRpc<StatsSummary>(host, 'stats.summary')
-        // An answer from an earlier view, even of the same host, is stale.
-        if (get().statsHostEpoch === epoch) {
-          // A host without a stats collector answers `{}`.
-          set({ statsSummary: typeof summary?.totalAgentsSpawned === 'number' ? summary : null })
-        }
-      } catch (err) {
-        if (get().statsHostEpoch === epoch) {
-          console.error('Failed to fetch stats summary:', err)
-        }
-      }
+      set({ statsSummary: null })
     }
   }
 }

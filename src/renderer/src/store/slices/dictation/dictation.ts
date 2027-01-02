@@ -70,11 +70,7 @@ export const createDictationSlice: StateCreator<AppState, [], [], DictationSlice
     setModelStates,
 
     refreshModelStates: async () => {
-      try {
-        setModelStates(await window.api.speech.getModelStates())
-      } catch (err) {
-        console.error('Failed to fetch model states:', err)
-      }
+      setModelStates([])
     }
   }
 }

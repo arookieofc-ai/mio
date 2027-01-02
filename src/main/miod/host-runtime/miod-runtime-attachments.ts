@@ -96,6 +96,8 @@ export async function attachMiodRuntimeServices(args: {
   // Agents here set Google up through a paired desktop's browser; their key and secret stay here.
   const { installGoogleSetupHostWatch } = await import('../../google/google-setup-host-watch')
   registerCleanup(installGoogleSetupHostWatch(runtime))
+  const { installMiodPlugins } = await import('./miod-plugins')
+  installMiodPlugins({ runtime, store, registerCleanup })
   return services
 }
 
