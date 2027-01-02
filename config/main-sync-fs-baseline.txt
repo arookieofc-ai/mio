@@ -11,8 +11,6 @@
 1 src/main/agent-launch/trust/agent-trust-ownership-ledger.ts
 2 src/main/agent-launch/trust/agent-trust-path-canonicalization.ts # moved out of agent-trust-presets.ts (its count dropped by 2) so the Codex trust worker shares it
 1 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts
-2 src/main/artifacts/artifact-create-intent-store.ts
-2 src/main/artifacts/artifact-share-record-store.ts
 1 src/main/bots/bot-look-around-store.ts
 3 src/main/bots/bot-tool-credentials.ts
 2 src/main/browser-passwords/browser-password-vault-file.ts

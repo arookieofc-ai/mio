@@ -54,7 +54,6 @@ import { webRuntimeState } from './runtime/client/web-runtime-session'
 import { createWebSettingsApi } from './preload-api/preferences/web-settings-api'
 import { createWebAgentCliAutoUpdateApi } from './preload-api/preferences/web-agent-cli-auto-update-api'
 import { createShellApi } from './preload-api/browser/web-shell-api'
-import { createWebSpeechApi } from './preload-api/agents/web-speech-api'
 import { createWebStarNagApi } from './preload-api/app/web-star-nag-api'
 import { createWebTelemetryApi } from './preload-api/diagnostics/web-telemetry-api'
 import { createPtyApi, createSshApi } from './preload-api/host-capabilities/web-terminal-api'
@@ -114,7 +113,7 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     ...createWebGithubCacheApi(),
     runtime: createWebRuntimeApi(),
     nativeChat: createWebNativeChatApi(),
-    speech: createWebSpeechApi(),
+    speech: {},
     ...createWebAgentCliAutoUpdateApi(),
     runtimeEnvironments: createRuntimeEnvironmentsApi(),
     repos: createReposApi(),

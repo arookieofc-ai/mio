@@ -15,7 +15,6 @@ import { createLinearSlice } from './slices/linear/linear'
 import { createPreflightSlice } from './slices/preflight/preflight'
 import { createJiraSlice } from './slices/jira/jira'
 import { createEditorSlice } from './slices/editor/create-editor-slice'
-import { createStatsSlice } from './slices/process-stats/stats'
 import { createMemorySlice } from './slices/process-stats/memory'
 import { createWorkspaceSpaceSlice } from './slices/workspace-cleanup/workspace-space'
 import {
@@ -35,7 +34,6 @@ import { createDiffCommentsSlice } from './slices/diff-comments/create-diff-comm
 import { createDetectedAgentsSlice } from './slices/agent-inventory/create-detected-agents-slice'
 import { createRuntimeDetectedAgentsSlice } from './slices/agent-inventory/runtime-detected-agents'
 import { createWorktreeNavHistorySlice } from './slices/ui/workspace-navigation-history'
-import { createDictationSlice } from './slices/dictation/dictation'
 import { createWorkspaceCleanupSlice } from './slices/workspace-cleanup/create-workspace-cleanup-slice'
 import { createWorkspaceCleanupBrowseSlice } from './slices/workspace-cleanup/workspace-cleanup-browse'
 import { createRuntimeStatusSlice } from './slices/runtime-status/create-runtime-status-slice'
@@ -79,7 +77,6 @@ export function createAppStoreSlices(
     ...createPreflightSlice(set, get, api),
     ...createJiraSlice(set, get, api),
     ...createEditorSlice(set, get, api),
-    ...createStatsSlice(set, get, api),
     ...createMemorySlice(set, get, api),
     ...createWorkspaceSpaceSlice(set, get, api),
     ...createClaudeUsageSlice(set, get, api),
@@ -97,7 +94,6 @@ export function createAppStoreSlices(
     ...createDetectedAgentsSlice(set, get, api),
     ...createRuntimeDetectedAgentsSlice(set, get, api),
     ...createWorktreeNavHistorySlice(set, get, api),
-    ...createDictationSlice(set, get, api),
     ...createWorkspaceCleanupSlice(set, get, api),
     ...createWorkspaceCleanupBrowseSlice(set, get, api),
     ...createRuntimeStatusSlice(set, get, api),

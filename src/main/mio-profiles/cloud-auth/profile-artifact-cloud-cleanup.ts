@@ -9,8 +9,6 @@ import {
   bestEffortFsyncDirectorySync,
   writeDurableSecureJsonFile
 } from '../../../shared/secure-storage/secure-file'
-import { clearArtifactCreateIntents } from '../../artifacts/artifact-create-intent-store'
-import { clearArtifactShareRecords } from '../../artifacts/artifact-share-record-store'
 import { getMioProfileDirectory } from '../profile-storage-paths'
 
 type ArtifactCloudCleanupMarker = {
@@ -115,8 +113,6 @@ export function completeArtifactCloudCleanupIfCommitted(
   ) {
     return
   }
-  clearArtifactCreateIntents(profileId, userDataPath)
-  clearArtifactShareRecords(profileId, userDataPath)
   rmSync(cleanupMarkerPath(profileId, userDataPath), { force: true })
   bestEffortFsyncDirectorySync(getMioProfileDirectory(profileId, userDataPath))
 }

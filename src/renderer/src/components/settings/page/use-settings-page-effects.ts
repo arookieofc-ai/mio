@@ -42,7 +42,6 @@ export function useSettingsPageEffects(
     fetchKeybindings,
     fetchSettings,
     keybindings,
-    refreshModelStates,
     repoIdToHostSelection,
     repoIdToRepresentative,
     setHighlightedSettingsTarget,
@@ -53,11 +52,9 @@ export function useSettingsPageEffects(
     setSettingsProjectHostSelection,
     setSshHostAddIntentSignal,
     setPendingNavRequestTick,
-    setVoiceModelStatesLoading,
     settings,
     settingsNavigationTarget,
-    settingsProjectList,
-    showDesktopOnlySettings
+    settingsProjectList
   } = model
   const {
     closeSettingsPageWithPromptGuard,
@@ -89,24 +86,6 @@ export function useSettingsPageEffects(
     fetchSettings()
     fetchKeybindings()
   }, [fetchKeybindings, fetchSettings])
-
-  useEffect(() => {
-    if (!showDesktopOnlySettings) {
-      setVoiceModelStatesLoading(false)
-      return
-    }
-    let canceled = false
-    // An empty pre-scan state does not mean speech models are missing.
-    setVoiceModelStatesLoading(true)
-    void refreshModelStates().finally(() => {
-      if (!canceled) {
-        setVoiceModelStatesLoading(false)
-      }
-    })
-    return () => {
-      canceled = true
-    }
-  }, [refreshModelStates, setVoiceModelStatesLoading, showDesktopOnlySettings])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {

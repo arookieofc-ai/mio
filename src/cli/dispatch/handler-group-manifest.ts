@@ -1,5 +1,4 @@
 import { commandKeys } from '../discovery/command-spec'
-import { ARTIFACT_COMMAND_SPECS } from '../specs/artifacts'
 import { AUTOMATION_COMMAND_SPECS } from '../specs/automations'
 import { PROJECT_COMMAND_SPECS } from '../specs/project'
 import { REPO_COMMAND_SPECS } from '../specs/repo'
@@ -52,11 +51,6 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('../accounts/account.js')).ACCOUNT_HANDLERS
   },
   AUTH_HANDLER_GROUP,
-  {
-    name: 'artifacts',
-    keys: commandKeys(ARTIFACT_COMMAND_SPECS),
-    load: async () => (await import('../artifacts/artifacts.js')).ARTIFACT_HANDLERS
-  },
   {
     name: 'automations',
     keys: commandKeys(AUTOMATION_COMMAND_SPECS),

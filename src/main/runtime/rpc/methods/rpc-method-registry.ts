@@ -16,7 +16,6 @@ import { JIRA_METHODS } from './integrations/jira/jira'
 import { COMPUTER_METHODS } from './computer/computer'
 import { AUTOMATION_METHODS } from './automations/automations'
 import { AUTOMATIC_WORK_METHODS } from './automations/automatic-work'
-import { ARTIFACT_METHODS } from './artifacts/artifacts'
 import { SKILL_METHODS } from './skills/skills'
 import { LINK_PREVIEW_METHODS } from './link-preview/link-preview'
 import { DIAGNOSTICS_METHODS } from './host-management/diagnostics'
@@ -73,8 +72,6 @@ import { AGENT_CONVERSATION_METHODS } from './agent-conversations/agent-conversa
 import { NOTIFICATION_METHODS } from './notifications/notifications'
 import { FILE_METHODS } from './files/files'
 import { GIT_METHODS } from './source-control/git/git'
-import { PIPELINE_CONFIG_METHODS } from './pipeline-config'
-import { PROJECT_ARCHITECTURE_METHODS } from './project-architecture'
 import { CLIPBOARD_METHODS } from './clipboard/clipboard'
 import { CLI_METHODS } from './cli'
 import { MIOD_TERMINAL_CENSUS_METHODS } from './miod/miod-terminal-census'
@@ -103,7 +100,6 @@ const CORE_RPC_METHODS = [
   ...MIOD_MIGRATION_METHODS,
   ...SESSION_TERMINAL_SCROLLBACK_METHODS,
   ...AI_VAULT_METHODS,
-  ...ARTIFACT_METHODS,
   ...AUTOMATION_METHODS,
   ...WORKSPACE_CLEANUP_RUNNER_METHODS,
   ...WORKSPACE_CLEANUP_SCAN_METHODS,
@@ -161,8 +157,6 @@ const SERVICE_RPC_METHODS = [
   ...FILE_METHODS,
   ...GIT_METHODS,
   ...GITHUB_METHODS,
-  ...PIPELINE_CONFIG_METHODS,
-  ...PROJECT_ARCHITECTURE_METHODS,
   ...GITLAB_METHODS,
   ...BITBUCKET_METHODS,
   ...HOSTED_REVIEW_METHODS,

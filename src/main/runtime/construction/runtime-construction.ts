@@ -224,7 +224,7 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
       store,
       () => this.notifyReposChanged(),
       {
-        artifacts: () => this.artifacts.hasService(),
+        artifacts: () => false,
         skills: () => this.skillCommands.hasSkillCloudService()
       },
       () => this.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID,
