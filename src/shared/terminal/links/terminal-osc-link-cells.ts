@@ -1,6 +1,10 @@
 import { rangeForParsedLinkOnRow } from './terminal-link-row-range'
 import type { WrappedLogicalLine } from './wrapped-terminal-link-ranges'
-import type { TerminalLinkBuffer, TerminalLinkBufferRange } from './terminal-link-buffer'
+import type {
+  TerminalLinkBuffer,
+  TerminalLinkBufferCell,
+  TerminalLinkBufferRange
+} from './terminal-link-buffer'
 
 export function terminalLogicalLinkHasOscLink(
   buffer: TerminalLinkBuffer,
@@ -35,7 +39,7 @@ export function terminalRangeHasOscLink(
   return false
 }
 
-export function readCellUrlId(cell: object | undefined): number | null {
+export function readCellUrlId(cell: TerminalLinkBufferCell | undefined): number | null {
   // The public cell API omits hyperlink metadata; check the runtime shape before using it.
   if (
     cell &&

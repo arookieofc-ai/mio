@@ -172,7 +172,7 @@ function parseCell(rawCell: unknown, fallbackLanguage: string): IpynbCell | null
 }
 
 export function parseIpynb(content: string): ParsedIpynb {
-  const parsed = JSON.parse(stripByteOrderMark(content)) as unknown
+  const parsed: unknown = JSON.parse(stripByteOrderMark(content))
   if (!isRecord(parsed)) {
     throw new Error('Notebook root must be a JSON object')
   }

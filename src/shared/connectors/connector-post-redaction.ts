@@ -4,7 +4,7 @@ import { ESCAPE, replaceSecretKeys, type SecretKeyKind } from '../observability/
 // Takes keys and login tokens out of posts this computer sends to a chat app itself. Mirror of the
 // token rules Orca Cloud applies to the posts it sends; a guard against accidents, not a boundary.
 // Whole, or cut off before its end: then its lines, real or written-out breaks, up to a blank line.
-const PRIVATE_KEY =
+const PEM_PRIVATE_KEY =
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----(?:(?:(?!-----BEGIN )[\s\S]){1,16384}?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|(?:[ \t]*(?:\r?\n|(?:\\r)?\\n)[ \t>]*[A-Za-z0-9+/=]{16,})+(?:[ \t]*(?:\r?\n|(?:\\r)?\\n)[ \t>]*[A-Za-z0-9+/=]{1,15}(?=[ \t]*(?:["'\u2026\\]|\.{3}|$|\r?\n[ \t>]*(?:[\r\n]|$|\x60{3}))))?)/g
 // A key is `orcawh_` and 43 ASCII characters. Whole, it ends before non-ASCII prose, unless a fullwidth
 // `?name=` follows. Otherwise the URL runs to its last ASCII character, so no part of a broken key stays.
@@ -154,7 +154,7 @@ function redactLine(line: string): string {
 /** Call it on whole text, before it is formatted, cut or split. */
 export function redactPostText(text: string): string {
   const masked = text
-    .replace(PRIVATE_KEY, '[private key removed]')
+    .replace(PEM_PRIVATE_KEY, '[private key removed]')
     .replace(WEBHOOK_URL, '[orca webhook URL]')
     .replace(WEBHOOK_KEY, '[orca webhook key]')
   // Going line by line is slow on many short lines.
