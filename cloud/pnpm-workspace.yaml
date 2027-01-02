@@ -19,8 +19,8 @@ auditConfig:
     - GHSA-fc5q-39xc-vjpf
 
 overrides:
-  # CVE-2026-140009 denial of service: fixed in ws 8.23.0; miniflare still requests 8.21.x.
-  ws@<8.23.0: 8.23.1
+  # Keep miniflare and the relay on the same patched WebSocket implementation.
+  ws@<8.23.4: 8.23.4
 
 patchedDependencies:
   picomatch@4.0.7: patches/picomatch@4.0.7.patch
