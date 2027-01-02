@@ -10,8 +10,6 @@ const PLAIN_NODE_ENTRY_NAMES = [
   'browser-extension-native-host-supervisor-entry',
   'daemon-entry',
   'parcel-watcher-process-entry',
-  // Utility process on desktop, forked child in miod.
-  'stt-worker',
   'utility-worker-host-entry',
   'session-scanner-service-entry',
   'computer-sidecar',

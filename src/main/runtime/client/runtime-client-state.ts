@@ -27,7 +27,7 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import type { IPtyProvider } from '../../providers/pty/provider-contract'
 import { killAllProcessesForWorktree } from '../workspaces/removal/worktree-teardown'
-import type { MemorySnapshot, StatsSummary } from '../../../shared/diagnostics/process-stats-types'
+import type { MemorySnapshot } from '../../../shared/diagnostics/process-stats-types'
 import { collectMemorySnapshot } from '../../memory/collector'
 import type { PersistedUIState } from '../../../shared/mio-profiles/persisted-ui-state-types'
 import type { AgentPaneActivityChange } from '../../../shared/agent-status/presentation/agent-list-status'
@@ -194,10 +194,6 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
         `[worktree-teardown] ${worktreeId} killed runtime=${teardownResult.runtimeStopped} provider=${teardownResult.providerStopped} registry=${teardownResult.registryStopped} structured=${structuredStopped}`
       )
     }
-  }
-
-  getStatsSummary(): StatsSummary | null {
-    return this.stats?.getSummary() ?? null
   }
 
   getMemorySnapshot(): Promise<MemorySnapshot> {

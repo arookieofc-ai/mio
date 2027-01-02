@@ -12,8 +12,6 @@ import { setSecretStore } from '../../../shared/secure-storage/secret-store'
 import { resolveMiodInstallRoot, resolveMiodPath } from './miod-app-paths'
 import { getMiodCliLauncherPath } from '../serve-startup/miod-cli-launcher'
 import { createMiodSecretStore, type MiodSecretStore } from '../credentials/miod-secret-store'
-import { setSpeechServiceFactories } from '../../speech/speech-runtime-service'
-import { miodSpeechServiceFactories } from './miod-speech-services'
 
 let quitRegisteredHandlers = (): void => {}
 
@@ -75,5 +73,4 @@ export async function installMiodHostAdapters(): Promise<void> {
   }
   miodSecretStore = createMiodSecretStore()
   setSecretStore(miodSecretStore)
-  setSpeechServiceFactories(miodSpeechServiceFactories)
 }

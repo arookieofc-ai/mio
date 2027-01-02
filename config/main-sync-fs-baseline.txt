@@ -76,7 +76,6 @@
 1 src/main/daemon/process-scopes/daemon-user-manager-lifetime.ts
 2 src/main/daemon/process-scopes/terminal-scopes.ts
 1 src/main/daemon/shell-readiness/shell-ready.ts
-1 src/main/emulator/android/android-sdk-host-discovery.ts
 13 src/main/filesystem/atomic-file-publication.ts
 9 src/main/filesystem/durable-file-write.ts
 3 src/main/filesystem/file-content-observation.ts # Existing reads/existence checks relocated from observed callers; no new synchronous I/O.
@@ -200,7 +199,6 @@
 2 src/main/runtime/rpc/server/pairing/e2ee-keypair.ts
 1 src/main/runtime/rpc/server/runtime-metadata.ts
 1 src/main/runtime/workspaces/persisted-surfaces/crew-operations.ts
-2 src/main/speech/stt-gpu-failure-marker.ts
 1 src/main/sqlite/harden-database-files.ts
 1 src/main/sqlite/row-cache/keyed-json-row-cache.ts
 2 src/main/sqlite/row-cache/legacy-json-source.ts
@@ -209,7 +207,6 @@
 1 src/main/startup/diagnostics/startup-diagnostics.ts
 1 src/main/startup/linux-runtime/linux-rttime-limit.ts
 2 src/main/startup/network-compatibility/http1-compatibility-marker.ts
-1 src/main/stats/stats-file-loader.ts
 5 src/main/updater/linux-package/appimage-descriptor.ts # Descriptor operations moved from appimage-runtime-identity.ts for one-shot AppImage startup.
 4 src/main/updater/linux-package/appimage-runtime-identity.ts
 2 src/main/webhooks/webhook-host-ledger.ts

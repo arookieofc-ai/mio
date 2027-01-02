@@ -1,5 +1,4 @@
 import type { BrowserBackend } from '../../../browser/browser-backend'
-import type { EmulatorBridge } from '../../../emulator/emulator-bridge'
 import type { BrowserNetworkExecutionHost } from '../../../../shared/browser/client-hosting/browser-network-execution-host'
 import type { BrowserSessionTabSelectionOptions } from '../../browser/tabs/browser-tab-create-publication'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -71,9 +70,6 @@ export type RuntimeTerminalBrowserResourceDependencies = {
     command: LayoutCommand,
     hostIds?: readonly ExecutionHostId[]
   ): Promise<LayoutApplyOutcome>
-  getEmulatorBridge(): EmulatorBridge | null
-  resolveEmulatorWorkspaceId(selector: string): Promise<string>
-  resolveEmulatorCleanupWorkspaceId(selector: string): Promise<string>
   store: RuntimeStore | null
   mobileSessionTabsByWorktree: ReadonlyMap<string, RuntimeMobileSessionTabsSnapshot>
   getAccounts(): RuntimeAccountController
@@ -186,21 +182,6 @@ export function createRuntimeTerminalBrowserResources(
       setDriver: (browserPageId, next) => browserDrivers.set(browserPageId, next),
       notifyRemoteViewersChanged: (browserPageId, hasRemoteViewers) =>
         deps.notifier?.browserRemoteViewersChanged?.(browserPageId, hasRemoteViewers)
-    },
-    emulatorHost: {
-      getEmulatorBridge: () => deps.getEmulatorBridge(),
-      resolveEmulatorWorkspaceId: (selector) => deps.resolveEmulatorWorkspaceId(selector),
-      resolveEmulatorCleanupWorkspaceId: (selector) =>
-        deps.resolveEmulatorCleanupWorkspaceId(selector),
-      getAuthoritativeWindow: () => deps.getAuthoritativeWindow(),
-      getSettings: () => deps.requireStore().getSettings(),
-      updateEmulatorSettings: (updates) => {
-        const store = deps.requireStore()
-        if (!store.updateSettings) {
-          throw new Error('This host cannot save emulator preferences.')
-        }
-        store.updateSettings(updates, { notifyListeners: true })
-      }
     }
   })
 

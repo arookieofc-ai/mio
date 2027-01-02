@@ -83,8 +83,7 @@ export async function completeRuntimeReadiness(context: ReadinessCompletionConte
       agentStates: () => agentHookServer.getStatusSnapshot(),
       hasStagedMigration: () => profileStore.hasStagedMiodMigrationCatalog(),
       automationsBusy: () => miodSchedulersKeepHostBusy(runtime, profileStore),
-      emulatorsBusy: async () =>
-        (await runtime.getEmulatorBridge()?.hasLiveManagedSessions()) ?? false,
+      emulatorsBusy: async () => false,
       registerCleanup
     })
   }

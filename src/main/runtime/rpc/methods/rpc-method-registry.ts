@@ -7,8 +7,6 @@ import { GOOGLE_METHODS } from './google'
 import { GOOGLE_READ_METHODS } from './google-read'
 import { GOOGLE_FILES_METHODS } from './google-files'
 import { GOOGLE_WRITE_METHODS } from './google-write'
-import { SPEECH_METHODS } from './speech/speech'
-import { EMULATOR_METHODS } from './emulator/emulator'
 import { GITLAB_METHODS } from './source-control/gitlab/gitlab'
 import { BITBUCKET_METHODS } from './source-control/bitbucket/bitbucket'
 import { HOSTED_REVIEW_METHODS } from './source-control/reviews/hosted-review'
@@ -59,7 +57,6 @@ import { BROWSER_CLIENT_HOST_METHODS } from './browser/browser-client-host'
 import { DESKTOP_BROWSER_BRIDGE_RPC_METHODS } from './browser/desktop-browser-bridge'
 import { BROWSER_CLIENT_FILE_CHANNEL_METHODS } from './browser/browser-client-file-channel'
 import { BROWSER_NETWORK_TUNNEL_METHODS } from './browser/browser-network-tunnel'
-import { STATS_METHODS } from './host-management/stats'
 import { USAGE_ANALYTICS_METHODS } from './host-management/usage-analytics'
 import { ACCOUNT_METHODS } from './accounts/accounts'
 import { CODEX_CONFIG_SYNC_METHODS } from './accounts/codex-config-sync-methods'
@@ -144,7 +141,6 @@ const SERVICE_RPC_METHODS = [
   ...BROWSER_NETWORK_TUNNEL_METHODS,
   ...ORCHESTRATION_METHODS,
   ...NOTIFICATION_METHODS,
-  ...STATS_METHODS,
   ...USAGE_ANALYTICS_METHODS,
   ...DIAGNOSTICS_METHODS,
   ...OBSERVABILITY_TRACE_METHODS,
@@ -179,7 +175,6 @@ const SERVICE_RPC_METHODS = [
   ...RECIPE_VM_WAKE_METHODS,
   ...ENVIRONMENT_DOCTOR_METHODS,
   ...ENVIRONMENT_PRUNE_METHODS,
-  ...SPEECH_METHODS,
   ...WORKSPACE_PORT_METHODS,
   ...NETWORK_PORT_FORWARD_METHODS,
   ...LINK_PREVIEW_METHODS,
@@ -193,7 +188,6 @@ const SERVICE_RPC_METHODS = [
   ...MOBILE_WEB_BUNDLE_METHODS,
   ...CLIENT_UI_METHODS,
   ...ORCA_IMPORT_METHODS,
-  ...EMULATOR_METHODS,
   ...PAIRING_METHODS,
   ...MOBILE_RELAY_HOSTS_METHODS,
   ...MOBILE_PROJECT_SECTIONS_METHODS,

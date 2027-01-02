@@ -4,7 +4,6 @@ import { AUTOMATION_COMMAND_SPECS } from '../specs/automations'
 import { PROJECT_COMMAND_SPECS } from '../specs/project'
 import { REPO_COMMAND_SPECS } from '../specs/repo'
 import { ORCHESTRATION_COMMAND_SPECS } from '../specs/orchestration'
-import { EMULATOR_COMMAND_SPECS } from '../specs/emulator'
 import { COMPUTER_COMMAND_SPECS } from '../specs/computer'
 import type { CommandHandler } from './dispatch'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
@@ -105,11 +104,6 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('../orchestration/orchestration-handlers.js')).ORCHESTRATION_HANDLERS
   },
   {
-    name: 'emulator',
-    keys: commandKeys(EMULATOR_COMMAND_SPECS),
-    load: async () => (await import('../emulator/emulator.js')).EMULATOR_HANDLERS
-  },
-  {
     name: 'computer',
     keys: commandKeys(COMPUTER_COMMAND_SPECS),
     load: async () => (await import('../computer/computer.js')).COMPUTER_HANDLERS
@@ -160,11 +154,6 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     name: 'trace',
     keys: ['trace show', 'trace logs', 'trace list'],
     load: async () => (await import('../trace/trace.js')).TRACE_HANDLERS
-  },
-  {
-    name: 'speech',
-    keys: ['speech openai-key status', 'speech openai-key set', 'speech openai-key clear'],
-    load: async () => (await import('../speech/speech.js')).SPEECH_HANDLERS
   },
   {
     name: 'introspection',

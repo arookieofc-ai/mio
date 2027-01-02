@@ -12,7 +12,6 @@ type UncataloguedMethod =
   | 'attention.acknowledge'
   | 'attention.ingest'
   | 'attention.unacknowledge'
-  | 'emulator.install'
   | 'orchestration.send'
   | 'orchestration.taskUpdate'
 

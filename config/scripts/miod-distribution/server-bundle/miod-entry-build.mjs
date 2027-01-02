@@ -52,7 +52,6 @@ export const MIOD_CHILD_ENTRY_POINTS = {
   codexProjectTrust: 'src/main/codex/trust/project-trust/codex-project-trust-worker-entry.ts',
   claudeConversationFork: 'src/main/claude/transcripts/claude-conversation-fork-worker-entry.ts',
   usageScanWorker: 'src/main/usage/scan-worker/usage-scan-worker-entry.ts',
-  sttWorker: 'src/main/speech/stt-worker.ts',
   pluginHost: 'src/main/plugins/workers/plugin-host-entry.ts',
   computerSidecar: 'src/main/computer/computer-sidecar.ts',
   googlePdfText: 'src/main/google/google-pdf-text-worker-entry.ts'
