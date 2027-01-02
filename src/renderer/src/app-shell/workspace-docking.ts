@@ -91,12 +91,11 @@ export function selectWorkspaceSidebarSide(_state?: unknown): ActivityBarSide {
 }
 
 export function selectRightWorkspaceColumnOpen(
-  state: Parameters<typeof selectToolsPanelSide>[0] &
-    Parameters<typeof selectWorkspaceSidebarSide>[0] & {
-      sidebarOpen: boolean
-      rightSidebarOpen: boolean
-      rightSidebarOpenBySide?: Partial<Record<ActivityBarSide, boolean>>
-    }
+  state: Parameters<typeof selectToolsPanelSide>[0] & {
+    sidebarOpen: boolean
+    rightSidebarOpen: boolean
+    rightSidebarOpenBySide?: Partial<Record<ActivityBarSide, boolean>>
+  }
 ): boolean {
   return (
     (state.sidebarOpen && selectWorkspaceSidebarSide(state) === 'right') ||
