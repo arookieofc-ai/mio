@@ -98,10 +98,12 @@ function redactKeys(text: string, mark = (marker: string, _key: string) => marke
     .replace(BEARER_AFTER_ENCODED_SPACE, (value) => mark('[login token removed]', value))
 }
 
+type KeySpan = { start: number; end: number; marker: string }
+
 /** Where the keys in one line are. The line holds no break, so breaks can set the marks apart. */
-function findKeys(line: string): { start: number; end: number; marker: string }[] {
+function findKeys(line: string): KeySpan[] {
   const parts = redactKeys(line, (marker, key) => `\n${marker}\n${key.length}\n`).split('\n')
-  const keys = []
+  const keys: KeySpan[] = []
   let end = 0
   for (let i = 0; i + 2 < parts.length; i += 3) {
     const start = end + parts[i]!.length
