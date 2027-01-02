@@ -59,16 +59,14 @@ const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> 
   tasks: (state) => state.openTaskPage(),
   artifacts: (state) => state.openArtifactsPage(),
   skills: (state) => state.openSkillsPage(),
-  plugins: (state) => state.openPluginsPage(),
-  mobile: (state) => state.openMobilePage()
+  plugins: (state) => state.openPluginsPage()
 }
 
 const DESTINATION_CLOSE: Record<AppRailDestinationId, (state: AppState) => void> = {
   tasks: (state) => state.closeTaskPage(),
   artifacts: (state) => state.closeArtifactsPage(),
   skills: (state) => state.closeSkillsPage(),
-  plugins: (state) => state.closePluginsPage(),
-  mobile: (state) => state.closeMobilePage()
+  plugins: (state) => state.closePluginsPage()
 }
 
 /** Nearest earlier entry that is a live workspace (folder workspaces included), never a page view. */

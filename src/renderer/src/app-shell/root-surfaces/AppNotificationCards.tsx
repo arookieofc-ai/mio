@@ -25,11 +25,6 @@ const AgentCliAutoUpdateCard = lazy(() =>
   }))
 )
 
-const ChatUiHereCornerCard = lazy(() =>
-  import('../../components/feature-tips/ChatUiHereCornerCard').then((module) => ({
-    default: module.ChatUiHereCornerCard
-  }))
-)
 const UpdateCard = lazy(() =>
   import('../../components/maintenance/update-card/UpdateCard').then((module) => ({
     default: module.UpdateCard
@@ -44,14 +39,10 @@ const UnexpectedSignoutCard = lazy(() =>
 /** The bottom-right notification stack and every card that shares it. */
 export function AppNotificationCards({
   activeView,
-  shouldMountUpdateCard,
-  chatUiHereCornerCardOpen,
-  onChatUiHereCornerCardClose
+  shouldMountUpdateCard
 }: {
   activeView: TopLevelView
   shouldMountUpdateCard: boolean
-  chatUiHereCornerCardOpen: boolean
-  onChatUiHereCornerCardClose: () => void
 }): JSX.Element {
   // Keep the lazy card chunk unloaded until a host has CLI update state.
   const hasAgentCliUpdates = useAppStore((s) => s.agentCliUpdates.size > 0)
@@ -85,15 +76,8 @@ export function AppNotificationCards({
         </OverlayBoundary>
       ) : null}
       <NotificationCardStack>
-        {chatUiHereCornerCardOpen ? (
-          <Suspense fallback={null}>
-            <OverlayBoundary boundaryId="overlay.chat-ui-here-corner-card" resetKey={activeView}>
-              <ChatUiHereCornerCard onClose={onChatUiHereCornerCardClose} />
-            </OverlayBoundary>
-          </Suspense>
-        ) : null}
         <OverlayBoundary boundaryId="overlay.threads-status-tip" resetKey={activeView}>
-          <ThreadsStatusTipHost suppressed={chatUiHereCornerCardOpen} />
+          <ThreadsStatusTipHost suppressed={false} />
         </OverlayBoundary>
         {showAutoUpdateCard ? (
           <Suspense fallback={null}>

@@ -17,7 +17,6 @@ const OPEN_PAGE: Record<(typeof LIST_REPLACING_PAGES)[number], (s: AppState) => 
   automations: (s) => s.openAutomationsPage(),
   artifacts: (s) => s.openArtifactsPage(),
   skills: (s) => s.openSkillsPage(),
-  mobile: (s) => s.openMobilePage(),
   plugins: (s) => s.openPluginsPage()
 }
 

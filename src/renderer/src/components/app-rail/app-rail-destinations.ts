@@ -3,7 +3,6 @@ import { useAppStore } from '@/store/index'
 import type { Translate } from '@/i18n/use-translate'
 import {
   shouldShowArtifactsButton,
-  shouldShowMobileButton,
   shouldShowSkillsButton
 } from '@/components/sidebar/chrome/SidebarNav'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
@@ -25,24 +24,18 @@ const DESTINATION_VISIBLE: Record<
   tasks: (settings) => settings?.showTasksButton === true,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
-  plugins: shouldShowPluginsRailPage,
-  mobile: shouldShowMobileButton
+  plugins: shouldShowPluginsRailPage
 }
 
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.
 const DESTINATION_SETTING: Record<
   AppRailDestinationId,
-  | 'showTasksButton'
-  | 'showArtifactsButton'
-  | 'showSkillsButton'
-  | 'showPluginsButton'
-  | 'showMobileButton'
+  'showTasksButton' | 'showArtifactsButton' | 'showSkillsButton' | 'showPluginsButton'
 > = {
   tasks: 'showTasksButton',
   artifacts: 'showArtifactsButton',
   skills: 'showSkillsButton',
-  plugins: 'showPluginsButton',
-  mobile: 'showMobileButton'
+  plugins: 'showPluginsButton'
 }
 
 /** Show or hide a rail page. Like Settings' switch, hiding the current page leaves it open; only the button goes. */
@@ -79,8 +72,6 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('auto.components.sidebar.SidebarNav.skills', 'Skills')
     case 'plugins':
       return t('auto.components.settings.PluginsSettingsSection.title', 'Plugins')
-    case 'mobile':
-      return t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Mio Mobile')
   }
 }
 

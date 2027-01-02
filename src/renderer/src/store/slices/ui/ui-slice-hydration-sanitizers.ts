@@ -138,7 +138,12 @@ export function sanitizeHydratedActiveView(
   webClient = isWebClientLocation()
 ): TopLevelView {
   // Why: older data (pre-activeView) or a view a different build doesn't have falls back to terminal rather than rendering nothing.
-  if (!isTopLevelView(value) || value === 'agenda' || value === 'architecture') {
+  if (
+    !isTopLevelView(value) ||
+    value === 'agenda' ||
+    value === 'architecture' ||
+    value === 'mobile'
+  ) {
     return 'terminal'
   }
   // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.

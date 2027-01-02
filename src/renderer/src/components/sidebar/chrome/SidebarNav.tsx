@@ -1,14 +1,11 @@
 import React from 'react'
-import { BookOpen, EyeOff, Files, Search, Smartphone, Workflow } from 'lucide-react'
+import { BookOpen, Files, Search, Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
-import { useMobileSidebarOnboardingBadge } from './mobile-sidebar-onboarding-badge'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SetupGuideSidebarEntry } from '../../setup-guide/SetupGuideSidebarEntry'
 import { HideSidebarMenu, SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME } from './sidebar-nav-controls'
 import { useTranslate } from '@/i18n/use-translate'
@@ -20,12 +17,6 @@ import {
   activateRailDestination,
   activateWorkbenchRailItem
 } from '../../app-rail/app-rail-navigation'
-
-export function shouldShowMobileButton(
-  settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
-): boolean {
-  return settings?.showMobileButton === true
-}
 
 export function shouldShowArtifactsButton(
   settings: Partial<Pick<GlobalSettings, 'showArtifactsButton'>> | null | undefined
@@ -67,22 +58,15 @@ const SidebarNav = React.memo(function SidebarNav({
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)
-  const showMobileButton = useAppStore((s) => shouldShowMobileButton(s.settings))
   const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
   const appRailVisible = useAppStore(selectAppRailVisible)
-  const mobileActive = activeView === 'mobile'
   const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
   const workflowActive = useAppStore(selectWorkflowPage)
   const openWorkflow = React.useCallback(() => {
     activateWorkbenchRailItem(useAppStore)
   }, [])
-  // The badge's paired-device lookup runs only while the list shows the Mobile row.
-  const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
-  const hideMobileButton = React.useCallback(() => {
-    void updateSettings({ showMobileButton: false })
-  }, [updateSettings])
   const hideArtifactsButton = React.useCallback(() => {
     void updateSettings({ showArtifactsButton: false })
   }, [updateSettings])
@@ -215,76 +199,6 @@ const SidebarNav = React.memo(function SidebarNav({
             </button>
           </ContextMenuTrigger>
           <HideSidebarMenu onHide={hideSkillsButton} />
-        </ContextMenu>
-      ) : null}
-      {showMobileButton && !appRailVisible ? (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <div
-              className={cn(
-                'group flex w-full items-center rounded-md text-[13px] font-medium tracking-tight transition-colors',
-                mobileActive
-                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  mobileOnboardingBadge.dismiss()
-                  activateRailDestination('mobile')
-                }}
-                aria-current={mobileActive ? 'page' : undefined}
-                className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`}
-              >
-                <Smartphone
-                  className={cn(
-                    'size-4 shrink-0',
-                    !mobileActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
-                  )}
-                  strokeWidth={mobileActive ? 2.25 : 1.75}
-                />
-                <span className="min-w-0 flex-1 truncate">
-                  {t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Mio Mobile')}
-                </span>
-                {mobileOnboardingBadge.visible ? (
-                  <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">
-                    {t('auto.components.sidebar.SidebarNav.c86d83b5c3', 'New')}
-                  </span>
-                ) : null}
-              </button>
-              {mobileOnboardingBadge.hasPairedDevice ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className={cn(
-                        'mr-1 text-worktree-sidebar-foreground/55 hover:bg-worktree-sidebar-foreground/10 hover:text-worktree-sidebar-foreground',
-                        mobileActive &&
-                          'text-worktree-sidebar-accent-foreground/70 hover:text-worktree-sidebar-accent-foreground'
-                      )}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        hideMobileButton()
-                      }}
-                      aria-label={t(
-                        'auto.components.sidebar.SidebarNav.d599269755',
-                        'Hide from sidebar'
-                      )}
-                    >
-                      <EyeOff className="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" sideOffset={4}>
-                    {t('auto.components.sidebar.SidebarNav.d599269755', 'Hide from sidebar')}
-                  </TooltipContent>
-                </Tooltip>
-              ) : null}
-            </div>
-          </ContextMenuTrigger>
-          <HideSidebarMenu onHide={hideMobileButton} />
         </ContextMenu>
       ) : null}
     </div>
