@@ -79,6 +79,34 @@ export const SshCreateDir = lazyZodSchema(() =>
   )
 )
 
+export const SshDownloadFolder = extendSshTarget(() => ({
+  dirPath: z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine((value) => !value.includes('\0'), 'Invalid remote directory path'),
+  destinationPath: z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine((value) => !value.includes('\0'), 'Invalid destination path')
+}))
+
+export const SshReadFileChunk = extendSshTarget(() => ({
+  filePath: z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine((value) => !value.includes('\0'), 'Invalid remote file path'),
+  offset: z.number().int().min(0),
+  length: z
+    .number()
+    .int()
+    .min(1)
+    .max(512 * 1024),
+  expectedGeneration: z.number().int().nonnegative().optional()
+}))
+
 export const RepoAddRemote = lazyZodObject(() => ({
   connectionId: requiredString('Missing SSH target'),
   remotePath: requiredString('Missing remote path'),

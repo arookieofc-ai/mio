@@ -31,6 +31,7 @@ import {
   startMiodHostSearchAndModels
 } from '../miod/host-runtime/miod-runtime-attachments'
 import { isGuiIsolationMode } from '../miod/host-runtime/miod-gui-isolation'
+import { hasBackgroundWindowOpener } from '../window/activation/background-window-open'
 import { activateRuntimeRpcServices, completeRuntimeReadiness } from './core-runtime-rpc-activation'
 
 export async function activateBackendRuntime(
@@ -51,6 +52,9 @@ export async function activateBackendRuntime(
     const { installMiodDesktopOwnerNoticeSurface } =
       await import('../miod/host-runtime/miod-desktop-owner-notice-surface')
     installMiodDesktopOwnerNoticeSurface()
+    const { installMiodDesktopBackgroundWindowOpener } =
+      await import('../miod/host-runtime/miod-desktop-background-window-open')
+    registerCleanup(installMiodDesktopBackgroundWindowOpener())
   }
   const { getLocalPtyProvider } = await import('../ipc/pty/provider/registry')
   const { installMiodObservability } = await import('../miod/diagnostics/miod-observability')
@@ -204,8 +208,8 @@ export async function activateBackendRuntime(
     skillTransactionRecovery: recoverPendingSkillTransactionsLazy(
       join(runtimeUserDataPath, 'skill-installs')
     ),
-    // Node hosts cannot promote into desktop windows; override the constructor’s openable default.
-    getDesktopWindowStatus: () => 'blocked',
+    // Desktop-launched miod can ask its Tauri shell to show the window; standalone hosts stay blocked.
+    getDesktopWindowStatus: () => (hasBackgroundWindowOpener() ? 'openable' : 'blocked'),
     // No renderer reveals from this model; it keeps the daemon's live window, which deeper snapshot reads ask first.
     headlessTerminalScrollbackRows: resolveDaemonSessionScrollbackRows(),
     // Unchanged settings would reconstruct a healthy search index; deduplicate before apply.

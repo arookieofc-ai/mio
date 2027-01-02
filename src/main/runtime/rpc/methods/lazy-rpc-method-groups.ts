@@ -108,6 +108,10 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   ),
   prefixRpcMethodGroup(['cli.'], async () => (await import('./cli')).CLI_METHODS),
   prefixRpcMethodGroup(
+    ['host.floating.'],
+    async () => (await import('./host-management/floating-workspace')).FLOATING_WORKSPACE_METHODS
+  ),
+  prefixRpcMethodGroup(
     ['pairing.'],
     async () => (await import('./pairing/pairing')).PAIRING_METHODS,
     { exactNames: ['host.peerDesktops', 'host.declareClient', 'host.declareAccount'] }

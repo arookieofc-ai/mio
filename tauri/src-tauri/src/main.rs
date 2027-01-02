@@ -803,6 +803,43 @@ fn reveal_main_window(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
+pub(crate) fn show_main_window_in_background(app: &AppHandle) {
+    if is_background_launch() {
+        return;
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if let Some(state) = app.try_state::<Arc<NativeWindowState>>() {
+        if state.window_closed.load(Ordering::SeqCst) {
+            return;
+        }
+        state.initial_window_revealed.store(true, Ordering::SeqCst);
+        state
+            .pending_maximize_on_reveal
+            .store(false, Ordering::SeqCst);
+    }
+    #[cfg(windows)]
+    {
+        // Why SW_SHOWNOACTIVATE: `window.show()` calls `SW_SHOW`, which steals
+        // foreground focus; `mio open` must surface the window behind the caller.
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        if let Ok(hwnd) = window.hwnd() {
+            unsafe {
+                ShowWindow(hwnd.0, SW_SHOWNOACTIVATE);
+            }
+            return;
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
+        let _ = window.show();
+    }
+}
+
 #[tauri::command]
 fn mio_reveal_window(app: AppHandle) {
     reveal_main_window(&app);

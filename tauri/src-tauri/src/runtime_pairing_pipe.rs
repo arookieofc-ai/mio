@@ -43,6 +43,8 @@ enum Frame {
     AuthChanged,
     #[serde(rename = "mio_desktop_owner_notice")]
     OwnerNotice { notice: Value },
+    #[serde(rename = "mio_desktop_open_window_in_background")]
+    OpenWindowInBackground,
 }
 
 impl PairingPipe {
@@ -90,6 +92,7 @@ impl PairingPipe {
         on_devices_changed: &impl Fn(),
         on_owner_notice: &impl Fn(&Value),
         on_main_event: &impl Fn(&str, &Value),
+        on_open_window_in_background: &impl Fn(),
     ) {
         match serde_json::from_slice::<Frame>(line) {
             Ok(Frame::Reply { id, ok, value }) => {
@@ -109,6 +112,7 @@ impl PairingPipe {
             Ok(Frame::AuthProgress { progress }) => on_main_event("mio:auth-progress", &progress),
             Ok(Frame::AuthChanged) => on_main_event("mio:auth-changed", &Value::Null),
             Ok(Frame::OwnerNotice { notice }) => on_owner_notice(&notice),
+            Ok(Frame::OpenWindowInBackground) => on_open_window_in_background(),
             Err(_) => {}
         }
     }
@@ -134,5 +138,27 @@ impl Drop for PendingPairingRequest {
         if let Ok(mut pending) = self.pipe.pending.lock() {
             pending.remove(&self.id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn dispatches_open_window_in_background_frame() {
+        let pipe = PairingPipe::default();
+        let opened = AtomicUsize::new(0);
+        pipe.receive(
+            br#"{"type":"mio_desktop_open_window_in_background"}"#,
+            &|| {},
+            &|_| {},
+            &|_, _| {},
+            &|| {
+                opened.fetch_add(1, Ordering::Relaxed);
+            },
+        );
+        assert_eq!(opened.load(Ordering::Relaxed), 1);
     }
 }

@@ -62,7 +62,8 @@ export function superviseRuntime({
       frame?.type === 'mio_desktop_auth_changed' ||
       frame?.type === 'mio_desktop_browser_profile_request' ||
       frame?.type === 'mio_desktop_mobile_devices_changed' ||
-      frame?.type === 'mio_desktop_owner_notice'
+      frame?.type === 'mio_desktop_owner_notice' ||
+      frame?.type === 'mio_desktop_open_window_in_background'
     ) {
       owner.stdout.write(`${JSON.stringify(frame)}\n`)
     }

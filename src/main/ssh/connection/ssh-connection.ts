@@ -2,11 +2,14 @@
 import {
   createSshFileUploadSession,
   downloadSshFile,
+  downloadSshFolder,
+  readSshFileChunk,
   uploadSshDirectory,
   writeSshBuffer,
   writeSshFile,
   type SshFileTransferHost,
-  type SshRemoteFileOptions
+  type SshRemoteFileOptions,
+  type SshRemoteFileReadChunkResult
 } from '../file-transfer/ssh-connection-file-transfers'
 import type { ChildProcess } from 'node:child_process'
 import type {
@@ -266,6 +269,27 @@ export class SshConnection {
   ): Promise<void> {
     return this.runAdmitted(() =>
       downloadSshFile(this.fileTransferHost(), remotePath, localPath, options)
+    )
+  }
+
+  downloadFolder(
+    remotePath: string,
+    localPath: string,
+    options?: SshRemoteFileOptions & { signal?: AbortSignal }
+  ): Promise<void> {
+    return this.runAdmitted(() =>
+      downloadSshFolder(this.fileTransferHost(), remotePath, localPath, options)
+    )
+  }
+
+  readFileChunk(
+    remotePath: string,
+    offset: number,
+    length: number,
+    options?: SshRemoteFileOptions
+  ): Promise<SshRemoteFileReadChunkResult> {
+    return this.runAdmitted(() =>
+      readSshFileChunk(this.fileTransferHost(), remotePath, offset, length, options)
     )
   }
 

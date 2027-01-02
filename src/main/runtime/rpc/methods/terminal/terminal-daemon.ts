@@ -23,6 +23,12 @@ export const TERMINAL_DAEMON_METHODS = [
       await import('../../../../daemon/health/daemon-liveness-report')
     ).readTerminalDaemonLiveness()
   })),
+  hostAdminMethod('terminalDaemon.restart', null, async () => {
+    // Import lazily to avoid loading daemon lifecycle providers with the RPC table.
+    const { restartDaemon } =
+      await import('../../../../daemon/providers/lifecycle/daemon-provider-restart')
+    return restartDaemon()
+  }),
   hostAdminMethod(
     'terminalDaemon.restartSevered',
     TerminalDaemonRestartSeveredParams,
