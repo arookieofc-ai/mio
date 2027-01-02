@@ -18,7 +18,6 @@ import {
   activateAndRevealFolderWorkspace,
   activateAndRevealWorktree
 } from '@/lib/workspace/activation/worktree-activation'
-import { openWorkspaceCreationComposerWithTourHandoff } from '@/components/contextual-tours/workspace-creation-tour-handoff'
 import { branchDisplayName } from '@/components/sidebar/workspace-card/identity/worktree-branch-display'
 import { selectWorktreeAgentActivitySummary } from '@/components/sidebar/workspace-card/activity/worktree-agent-activity-summary'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
@@ -208,7 +207,9 @@ function ProjectSwitcherBody({
             selection="palette"
             onSelect={() => {
               onClose()
-              openWorkspaceCreationComposerWithTourHandoff()
+              useAppStore
+                .getState()
+                .openModal('new-workspace-composer', { telemetrySource: 'sidebar' })
             }}
           >
             <Plus className="size-3.5 text-muted-foreground" />

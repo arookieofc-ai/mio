@@ -7,12 +7,6 @@ export const SshPassphraseDialog = lazy(() =>
   }))
 )
 
-export const ContextualTourOverlay = lazy(() =>
-  import('../../components/contextual-tours/ContextualTourOverlay').then((module) => ({
-    default: module.ContextualTourOverlay
-  }))
-)
-
 export const SetupGuideTelemetryObserver = lazy(() =>
   import('../../components/setup-guide/SetupGuideTelemetryObserver').then((module) => ({
     default: module.SetupGuideTelemetryObserver

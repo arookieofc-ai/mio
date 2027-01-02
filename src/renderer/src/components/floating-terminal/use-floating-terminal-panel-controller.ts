@@ -1,4 +1,3 @@
-import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
 import { createFloatingTerminalPanelDragActions } from './geometry/floating-terminal-panel-drag-actions'
 import type { FloatingTerminalPanelProps } from './state/floating-terminal-panel-types'
 import { useFloatingTerminalCloseActions } from './workspace/use-floating-terminal-close-actions'
@@ -20,19 +19,12 @@ import { useFloatingTerminalShortcutDetails } from './shortcuts/use-floating-ter
 
 export function useFloatingTerminalPanelController({
   open,
-  onOpenChange,
-  tourInteractionSnapshot
+  onOpenChange
 }: FloatingTerminalPanelProps) {
   const storeState = useFloatingTerminalPanelStoreState()
   const shortcutDetails = useFloatingTerminalShortcutDetails()
   const localState = useFloatingTerminalPanelLocalState()
   const items = useFloatingWorkspaceChromeModel()
-
-  useContextualTour('floating-workspace', open, 'floating_workspace_visible', {
-    recordFeatureInteraction: tourInteractionSnapshot?.recordFeatureInteractionForTour ?? false,
-    featureInteractionPersisted: tourInteractionSnapshot?.persisted,
-    wasFeaturePreviouslyInteracted: tourInteractionSnapshot?.wasPreviouslyInteracted
-  })
 
   const geometry = useFloatingTerminalPanelGeometry({ ...storeState, ...localState })
   useFloatingTerminalInitialFocusEffects({ ...items, ...localState, open })

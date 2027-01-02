@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { defineFixture } from '@/component-fixtures/component-fixture'
-import { ContextualTourOverlay } from '@/components/contextual-tours/ContextualTourOverlay'
 import { Button } from '@/components/ui/button'
 import SidebarHeader from '../../chrome/SidebarHeader'
 import { useAppStore } from '@/store'
@@ -35,7 +34,6 @@ function AnnouncedProjects() {
       >
         Mio
       </Button>
-      <ContextualTourOverlay />
     </div>
   )
 }

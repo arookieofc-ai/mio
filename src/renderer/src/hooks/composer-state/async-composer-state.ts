@@ -8,7 +8,6 @@ import type {
 import type { IssueCommandReadResult } from '@/runtime/repo-hooks/runtime-hooks-client'
 import type { WorkspaceCreateErrorDisplay } from '@/lib/workspace/creation/workspace-create-error-format'
 import type { GitHubWorkItem } from '../../../../shared/github/work-items/work-item-types'
-import { CONTEXTUAL_TOUR_ENABLE_AUTO_WORKSPACE_NAME_EVENT } from '@/components/contextual-tours/contextual-tour-composer-events'
 import type { GitHubRepositoryIdentity } from '../../../../shared/github/repositories/repository-identity'
 import { getRepoSetupAgentStartupPolicy } from '../../../../shared/workspace-setup/repo-hook-settings-defaults'
 import { getJiraIssueKeyCasingSeedOptions } from '@/lib/work-items/jira/jira-issue-key-casing'
@@ -21,7 +20,7 @@ export function useComposerAsyncState(
   targetState: ComposerTargetContext,
   workspaceIdentityState: ComposerIdentityModel
 ) {
-  const { agentPrompt, draftLinkedWorkItemSeed, initialLinkedWorkItemSeed, name, note, setName } =
+  const { agentPrompt, draftLinkedWorkItemSeed, initialLinkedWorkItemSeed, name, note } =
     targetState.sourceContextState
   const { connectionId } = workspaceIdentityState
   const {
@@ -152,24 +151,6 @@ export function useComposerAsyncState(
   const smartSourceSelectionRef = useRef<SmartSourceSelection | null>(
     initialSmartGitHubPrStartPointSelection
   )
-
-  useEffect(() => {
-    const clearAutoManagedName = (): void => {
-      if (nameRef.current === lastAutoNameRef.current) {
-        setName('')
-        lastAutoNameRef.current = ''
-        setCreateError(null)
-      }
-    }
-
-    window.addEventListener(CONTEXTUAL_TOUR_ENABLE_AUTO_WORKSPACE_NAME_EVENT, clearAutoManagedName)
-    return () => {
-      window.removeEventListener(
-        CONTEXTUAL_TOUR_ENABLE_AUTO_WORKSPACE_NAME_EVENT,
-        clearAutoManagedName
-      )
-    }
-  }, [setName])
 
   const composerRef = useRef<HTMLDivElement | null>(null)
 

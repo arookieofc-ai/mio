@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { botRefKey, type BotRef } from '@/lib/bot-hosts'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
-import { deleteBotAutomation } from '../automations/hosts/automation-host-client'
+import { deleteBotAutomation } from '@/lib/automations/automation-host-client'
 import { reconcileBotAutomationDelete } from './bot-automation-delete-reconciliation'
 import {
   AUTOMATION_HIDE_TTL_MS,

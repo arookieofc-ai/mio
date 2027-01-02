@@ -304,15 +304,6 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
               finishStartupWorktreeHydration(results)
             }
           })
-          // Require opt-in dev seeding so empty profiles can exercise onboarding without selection hijacking.
-          if (
-            import.meta.env.DEV &&
-            String(import.meta.env.VITE_ACTIVITY_DEV_FIXTURE).toLowerCase() === 'true'
-          ) {
-            const { seedDevActivityFixture } =
-              await import('../../components/activity/development/dev-activity-fixture')
-            seedDevActivityFixture()
-          }
           logRendererStartupDiagnostic('startup-hydration-done', {
             durationMs: Math.round(performance.now() - startupStartedAt)
           })

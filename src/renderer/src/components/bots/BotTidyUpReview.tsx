@@ -1,7 +1,7 @@
 // "Last night's tidy-up": what a tidy-up changed, with Undo for the whole run (its one History row).
 import { useRef } from 'react'
 import { Undo2 } from 'lucide-react'
-import { formatAutomationDateTime } from '@/components/automations/automation-page-parts'
+import { formatAutomationDateTime } from '@/lib/automations/automation-date-time-format'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

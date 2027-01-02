@@ -13,7 +13,6 @@ import { BotNewChatMenuItems } from '../../bots/BotNewChatMenuItems'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { BotGroupNewThreadMenuItems } from '../../bots/BotGroupNewThreadMenuItems'
-import { advanceAgentSessionsTourPastNewTab } from '@/components/contextual-tours/agent-sessions-tour-new-tab'
 
 export type TabBarNewTabMenuContentProps = {
   props: TabBarProps
@@ -74,7 +73,6 @@ export function TabBarNewTabMenuContent({
         // Why: Radix restores focus to the "+" trigger on close, stealing it from the freshly-mounted terminal.
         event.preventDefault()
         runPendingNewTabMenuFocusAfterClose()
-        advanceAgentSessionsTourPastNewTab()
       }}
     >
       {!terminalOnly && onOpenEntry ? (

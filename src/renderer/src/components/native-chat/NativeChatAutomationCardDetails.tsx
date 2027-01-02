@@ -10,14 +10,13 @@ import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import { botAgentLabel, botErrorMessage } from '@/components/bots/bot-presentation'
 import { botResultsPlace } from '../../../../shared/automation-bot-target'
-import { botTargetChatTitle } from '@/components/automations/authoring/automation-bot-runs-in-chat'
-import { eventTriggerLine } from '@/components/automations/authoring/AutomationBotEventsField'
-import { formatUiAutomationScheduleDescriptor } from '@/components/automations/details/automation-schedule-label'
+import { botTargetChatTitle, eventTriggerLine } from '@/lib/automations/automation-bot-trigger-copy'
+import { formatUiAutomationScheduleDescriptor } from '@/lib/automations/automation-schedule-label'
 import {
   runAutomationNowForTarget,
   updateAutomationForTarget,
   type AutomationHostTarget
-} from '@/components/automations/hosts/automation-host-client'
+} from '@/lib/automations/automation-host-client'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { botAutomationWhenParts } from '../../../../shared/bots/bot-automation-when'
 import type {

@@ -1,7 +1,6 @@
 import { useAppStore } from '@/store'
 import { SharedLinksSettingsPane } from '../bots/SharedLinksSettingsPane'
 import { SessionHistorySettingsPane } from '../session-history/SessionHistorySettingsPane'
-import { AutomationsSettingsPane } from '../automations/AutomationsSettingsPane'
 import { GeneralPane } from '../general/GeneralPane'
 import { IntegrationsPane } from '../integrations/IntegrationsPane'
 import { MioAccountSettingsPane } from '../accounts/mio/MioAccountSettingsPane'
@@ -141,28 +140,6 @@ export function renderIntegrationsSettingsSection(
     >
       {view.isSectionMounted('integrations') ? (
         <IntegrationsPane hostScope={model.isWebClient ? undefined : model.settingsHostScope} />
-      ) : null}
-    </SettingsSection>
-  )
-}
-
-export function renderAutomationsSettingsSection(
-  context: SettingsRenderContext,
-  t: Translate = translate
-): React.JSX.Element {
-  const { model, navigation, view } = context
-  return (
-    <SettingsSection
-      id="automations"
-      title={t('auto.components.settings.automations.title', 'Automations')}
-      description={t(
-        'auto.components.settings.automations.description',
-        'Schedule agent work and choose whether Automations appears in the sidebar.'
-      )}
-      searchEntries={navigation.getSectionSearchEntries('automations')}
-    >
-      {view.isSectionMounted('automations') ? (
-        <AutomationsSettingsPane settings={model.settings} updateSettings={model.updateSettings} />
       ) : null}
     </SettingsSection>
   )

@@ -140,9 +140,11 @@ export function sanitizeHydratedActiveView(
   // Why: older data (pre-activeView) or a view a different build doesn't have falls back to terminal rather than rendering nothing.
   if (
     !isTopLevelView(value) ||
+    value === 'activity' ||
     value === 'agenda' ||
     value === 'architecture' ||
     value === 'artifacts' ||
+    value === 'automations' ||
     value === 'mobile' ||
     value === 'tasks' ||
     value === 'workbench'

@@ -8,7 +8,7 @@ import { useBotActivity, useBotActivityRead } from '@/components/bots/use-bot-ac
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { botAutomationWhen } from '@/components/bots/bot-automation-when'
 import { openBotAutomation } from '@/components/bots/bot-automation-open'
-import { deleteAutomationForTarget } from '@/components/automations/hosts/automation-host-client'
+import { deleteAutomationForTarget } from '@/lib/automations/automation-host-client'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { AutomationOnce, WaitEnding } from '../../../../../shared/automation-once'
 import type { BotAutomationFacts } from '../../../../../shared/bots/bot-automation-rows'

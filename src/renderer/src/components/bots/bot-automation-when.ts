@@ -1,5 +1,5 @@
 import { translate } from '@/i18n/i18n'
-import { formatUiAutomationScheduleDescriptor } from '../automations/details/automation-schedule-label'
+import { formatUiAutomationScheduleDescriptor } from '@/lib/automations/automation-schedule-label'
 import {
   isConnectorSource,
   type AutomationEventKind,
